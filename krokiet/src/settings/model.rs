@@ -415,7 +415,16 @@ impl Default for BasicSettings {
     }
 }
 
+/// This fork is made for a Vietnamese owner, so Vietnamese is the default until another language is picked.
+const FORK_DEFAULT_LANGUAGE: &str = "vi";
+
 fn detect_language() -> String {
+    if LANGUAGE_LIST
+        .iter()
+        .any(|language| language.short_name == FORK_DEFAULT_LANGUAGE)
+    {
+        return FORK_DEFAULT_LANGUAGE.to_string();
+    }
     let lang_idx = find_the_closest_language_idx_to_system();
     LANGUAGE_LIST[lang_idx].short_name.to_string()
 }

@@ -183,9 +183,7 @@ fn resolve_target(
 }
 
 pub(crate) fn numbered(path: &Path, counter: u32) -> PathBuf {
-    let stem = path
-        .file_stem()
-        .map_or_default(|s| s.to_string_lossy().to_string());
+    let stem = path.file_stem().map_or_default(|s| s.to_string_lossy().to_string());
     let name = match path.extension() {
         Some(extension) => format!("{stem} ({counter}).{}", extension.to_string_lossy()),
         None => format!("{stem} ({counter})"),

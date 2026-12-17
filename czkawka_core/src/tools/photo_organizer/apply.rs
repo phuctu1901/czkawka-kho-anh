@@ -235,9 +235,9 @@ fn copy_verified(source: &Path, target: &Path) -> Result<(), String> {
                 .write(true)
                 .open(&partial)
                 .and_then(|f| f.set_modified(modified))
-            {
-                warn!("Cannot keep modification time of \"{}\": {e}", target.to_string_lossy());
-            }
+        {
+            warn!("Cannot keep modification time of \"{}\": {e}", target.to_string_lossy());
+        }
         if !files_have_same_content(source, &partial) {
             return Err("copy differs from source".to_string());
         }
@@ -247,10 +247,12 @@ fn copy_verified(source: &Path, target: &Path) -> Result<(), String> {
         fs::rename(&partial, target).map_err(|e| e.to_string())
     })();
 
-    if result.is_err() && partial.exists()
-        && let Err(e) = fs::remove_file(&partial) {
-            warn!("Cannot remove partial copy \"{}\": {e}", partial.to_string_lossy());
-        }
+    if result.is_err()
+        && partial.exists()
+        && let Err(e) = fs::remove_file(&partial)
+    {
+        warn!("Cannot remove partial copy \"{}\": {e}", partial.to_string_lossy());
+    }
     result.map_err(|e| describe(source, target, e))
 }
 

@@ -10,7 +10,7 @@ use std::{
 };
 
 use crossbeam_channel::Sender;
-use czkawka_core::common::progress_data::ProgressData;
+use czkawka_core::{common::progress_data::ProgressData, tools::photo_organizer::apply::files_have_same_content};
 use slint::{ComponentHandle, Weak};
 
 use crate::{
@@ -150,6 +150,15 @@ fn move_single_item(
         // It is possible that this failed, because file is on different partition, so
         // we need to copy file and then remove old
         try_to_copy_item(&input_file, &output_file)?;
+
+        // The source is the only copy left after removal, so it goes only when the copy holds the same bytes
+        if input_file.is_file() && !files_have_same_content(&input_file, &output_file) {
+            return Err(flk!(
+                "rust_error_copy_differs",
+                input = input_file.to_string_lossy().to_string(),
+                output = output_file.to_string_lossy().to_string()
+            ));
+        }
 
         if let Err(e) = fs::remove_file(&input_file) {
             return Err(flk!(

@@ -12,6 +12,7 @@ rust_init_error_message =
 rust_loaded_preset = Đã tải cài đặt sẵn { $preset_idx }
 rust_file_already_exists = Tệp "{ $file }" đã tồn tại và sẽ không được ghi đè
 rust_error_removing_file_after_copy = Lỗi khi xóa tệp "{ $file }" (sau khi sao chép vào phân vùng khác), nguyên nhân: { $reason }
+rust_error_copy_differs = Bản chép của "{ $input }" tại "{ $output }" khác bản gốc, đã giữ lại bản gốc
 rust_error_copying_file = Lỗi khi sao chép "{ $input }" đến "{ $output }", nguyên nhân: { $reason }
 rust_failed_to_rename_file = Không thể đổi tên tệp từ "{ $old_path }" thành "{ $new_path }", lỗi: "{ $error }"
 rust_rename_single_invalid_name = Tên mới không được để trống hoặc chứa các ký tự phân cách đường dẫn.

@@ -12,6 +12,7 @@ rust_init_error_message =
 rust_loaded_preset = Loaded preset { $preset_idx }
 rust_file_already_exists = File "{ $file }" already exists, and will not be overridden
 rust_error_removing_file_after_copy = Error while removing file "{ $file }" (after copying into different partition), reason: { $reason }
+rust_error_copy_differs = Copy of "{ $input }" at "{ $output }" differs from the source, the source was kept
 rust_error_copying_file = Error while copying "{ $input }" to "{ $output }", reason: { $reason }
 rust_failed_to_rename_file = Failed to rename file { $old_path } to { $new_path }, error: { $error }
 rust_rename_single_invalid_name = New name must not be empty or contain path separators.
