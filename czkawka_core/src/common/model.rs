@@ -23,6 +23,7 @@ pub enum ToolType {
     TemporaryFiles,
     ExifRemover,
     VideoOptimizer,
+    PhotoOrganizer,
     #[default]
     None,
 }

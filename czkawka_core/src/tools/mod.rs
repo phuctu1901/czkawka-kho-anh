@@ -9,6 +9,7 @@ pub mod empty_folder;
 pub mod exif_remover;
 pub mod file_search;
 pub mod invalid_symlinks;
+pub mod photo_organizer;
 pub mod same_music;
 pub mod similar_images;
 pub mod similar_videos;

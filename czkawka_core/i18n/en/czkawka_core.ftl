@@ -149,6 +149,7 @@ stage_extracted_exif_tags = Extracted EXIF tags from { $items_stats } files ({ $
 stage_checked_files = Checked { $items_stats } file ({ $size_stats })
 stage_checked_files_bad_extensions = Checked { $items_stats } file
 stage_checked_files_bad_names = Checked { $items_stats } file
+stage_read_photo_dates = Read the date of { $items_stats } photos and videos
 stage_checking_empty_files_content = Checking content of { $items_stats } files ({ $size_stats })
 # File operations (delete/rename/move/...); the "no_size" variant is used when no byte total is known
 stage_deleting_files = Deleting { $items_stats } file ({ $size_stats })

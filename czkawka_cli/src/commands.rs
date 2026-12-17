@@ -131,6 +131,18 @@ pub enum Commands {
     )]
     BrokenFiles(BrokenFilesArgs),
     #[clap(
+        name = "organize",
+        about = "Sorts photos and videos into dated folders",
+        after_help = "EXAMPLE:\n    czkawka organize -d ~/Pictures/old -o ~/Pictures/Library            (only shows the plan)\n    czkawka organize -d ~/Pictures/old -o ~/Pictures/Library --apply    (moves files, writes an undo journal)"
+    )]
+    Organize(OrganizeArgs),
+    #[clap(
+        name = "organize-undo",
+        about = "Reverts a run of organize from its journal",
+        after_help = "EXAMPLE:\n    czkawka organize-undo -o ~/Pictures/Library        (reverts the latest run)"
+    )]
+    OrganizeUndo(OrganizeUndoArgs),
+    #[clap(
         name = "video",
         about = "Finds similar video files",
         after_help = "EXAMPLE:\n    czkawka video -d /home/rafal -f results.txt"
@@ -373,6 +385,51 @@ If specified, the provided list replaces the defaults entirely. \
 Matched using ends_with on the lowercased filename."
     )]
     pub extensions: Vec<String>,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct OrganizeArgs {
+    #[clap(flatten)]
+    pub common_cli_items: CommonCliItems,
+    #[clap(
+        short = 'o',
+        long,
+        help = "Root folder of the organized library (may be one of the scanned folders)"
+    )]
+    pub output_folder: PathBuf,
+    #[clap(
+        short = 'l',
+        long,
+        default_value = "year-month",
+        value_parser = ["year", "year-month", "year-month-day"],
+        help = "Folder layout under the output folder"
+    )]
+    pub layout: String,
+    #[clap(long, help = "Leave videos where they are")]
+    pub no_videos: bool,
+    #[clap(
+        long,
+        help = "Use the file modification time when no other date is found (often the copy time)"
+    )]
+    pub use_modification_time: bool,
+    #[clap(
+        long,
+        default_value = "Undated",
+        help = "Folder under the output folder for files without a date"
+    )]
+    pub undated_folder: String,
+    #[clap(long, help = "Carry the plan out; without it only the plan is shown")]
+    pub apply: bool,
+    #[clap(long, help = "Copy instead of moving, sources stay in place")]
+    pub copy: bool,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct OrganizeUndoArgs {
+    #[clap(short = 'o', long, help = "Output folder of the run; its latest journal is reverted")]
+    pub output_folder: Option<PathBuf>,
+    #[clap(short = 'j', long, help = "Journal file to revert")]
+    pub journal: Option<PathBuf>,
 }
 
 #[derive(Debug, clap::Args)]

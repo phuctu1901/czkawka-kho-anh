@@ -99,6 +99,7 @@ pub enum ToolStage {
     BadExtensionsChecking,
     BadNamesChecking,
     EmptyFilesCheckingContent,
+    PhotoOrganizerReadingDates,
 }
 
 impl ToolStage {
@@ -256,7 +257,8 @@ impl ToolStage {
             Self::BrokenFilesChecking
             | Self::BadExtensionsChecking
             | Self::BadNamesChecking
-            | Self::EmptyFilesCheckingContent => 1,
+            | Self::EmptyFilesCheckingContent
+            | Self::PhotoOrganizerReadingDates => 1,
         }
     }
 
@@ -279,7 +281,8 @@ impl ToolStage {
             Self::BrokenFilesChecking
             | Self::BadExtensionsChecking
             | Self::BadNamesChecking
-            | Self::EmptyFilesCheckingContent => 1,
+            | Self::EmptyFilesCheckingContent
+            | Self::PhotoOrganizerReadingDates => 1,
         }
     }
 }
@@ -513,6 +516,7 @@ impl ProgressData {
             ),
             ToolStage::BadExtensionsChecking => flc!("stage_checked_files_bad_extensions", items_stats = items_stats),
             ToolStage::BadNamesChecking => flc!("stage_checked_files_bad_names", items_stats = items_stats),
+            ToolStage::PhotoOrganizerReadingDates => flc!("stage_read_photo_dates", items_stats = items_stats),
             ToolStage::EmptyFilesCheckingContent => flc!(
                 "stage_checking_empty_files_content",
                 items_stats = items_stats,

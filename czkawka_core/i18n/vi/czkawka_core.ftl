@@ -149,6 +149,7 @@ stage_extracted_exif_tags = Đã trích xuất các thẻ EXIF từ { $items_sta
 stage_checked_files = Đã kiểm tra tệp { $items_stats } (dung lượng: { $size_stats })
 stage_checked_files_bad_extensions = Đã kiểm tra tệp { $items_stats }
 stage_checked_files_bad_names = Đã kiểm tra tệp { $items_stats }
+stage_read_photo_dates = Đã đọc ngày chụp của { $items_stats } ảnh và video
 stage_checking_empty_files_content = Kiểm tra nội dung của các tệp { $items_stats } ({ $size_stats })
 # File operations (delete/rename/move/...); the "no_size" variant is used when no byte total is known
 stage_deleting_files = Đang xóa tệp { $items_stats } ({ $size_stats })

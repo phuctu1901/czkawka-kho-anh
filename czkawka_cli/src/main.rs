@@ -51,6 +51,7 @@ use crate::{
 };
 
 mod commands;
+mod organize;
 mod parsers;
 mod progress;
 
@@ -111,6 +112,8 @@ fn main() {
                 invalid_symlinks(invalid_symlinks_args, &stop_flag, &progress_sender)
             }
             Commands::BrokenFiles(broken_files_args) => broken_files(broken_files_args, &stop_flag, &progress_sender),
+            Commands::Organize(organize_args) => organize::organize(organize_args, &stop_flag, &progress_sender),
+            Commands::OrganizeUndo(organize_undo_args) => organize::organize_undo(organize_undo_args),
             Commands::SimilarVideos(similar_videos_args) => {
                 similar_videos(similar_videos_args, &stop_flag, &progress_sender)
             }
