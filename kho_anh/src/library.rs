@@ -1,0 +1,333 @@
+//! The library as the app sees it: index, media cache, background indexing and the work behind commands
+//! that touch files.
+
+use std::{
+    path::Path,
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
+};
+
+use rayon::prelude::*;
+
+use crate::{
+    db::{AssetFile, Db, ThumbState},
+    error::{KhoError, KhoResult},
+    media::{self, MediaCache, RenderError, Variant},
+    model::{AssetKind, EmptyTrashResult, IndexStage, IndexStatus},
+    scan,
+    tiles::TileProxy,
+};
+
+const STATUS_INTERVAL: Duration = Duration::from_millis(200);
+
+pub type StatusListener = Box<dyn Fn(&IndexStatus) + Send + Sync>;
+
+/// The requested picture cannot be produced (unknown id, file gone, undecodable); answered with 404.
+#[derive(Debug, PartialEq, Eq)]
+pub struct NotFound;
+
+pub struct Library {
+    pub db: Db,
+    pub cache: MediaCache,
+    pub tiles: TileProxy,
+    running: AtomicBool,
+    progress: Mutex<Progress>,
+    listener: Mutex<Option<StatusListener>>,
+    /// Requests from the UI: as many threads as cores, default priority.
+    interactive: rayon::ThreadPool,
+    /// Pre-generation after indexing: half the cores at utility priority, so the UI always wins.
+    background: rayon::ThreadPool,
+}
+
+#[derive(Default)]
+struct Progress {
+    stage: IndexStage,
+    done: u64,
+    total: u64,
+    last_sent: Option<Instant>,
+}
+
+fn build_pool(name: &'static str, threads: usize, low_priority: bool) -> KhoResult<rayon::ThreadPool> {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .thread_name(move |i| format!("kho-{name}-{i}"))
+        .start_handler(move |_| {
+            if low_priority {
+                lower_thread_priority();
+            }
+        })
+        .build()
+        .map_err(|e| KhoError::Message(e.to_string()))
+}
+
+#[cfg(target_os = "macos")]
+fn lower_thread_priority() {
+    // SAFETY: only changes the scheduling class of the calling thread.
+    unsafe {
+        libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_UTILITY, 0);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn lower_thread_priority() {}
+
+impl Library {
+    pub fn open(data_dir: &Path, cache_dir: &Path) -> KhoResult<Self> {
+        let cores = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
+        Ok(Self {
+            db: Db::open(&data_dir.join("library.db"))?,
+            cache: MediaCache::new(cache_dir),
+            tiles: TileProxy::new(cache_dir).map_err(KhoError::Message)?,
+            running: AtomicBool::new(false),
+            progress: Mutex::new(Progress::default()),
+            listener: Mutex::new(None),
+            interactive: build_pool("render", cores, false)?,
+            background: build_pool("pregen", (cores / 2).max(1), true)?,
+        })
+    }
+
+    pub fn set_listener(&self, listener: StatusListener) {
+        *self.listener.lock().unwrap_or_else(PoisonError::into_inner) = Some(listener);
+    }
+
+    pub fn index_status(&self) -> KhoResult<IndexStatus> {
+        let (stage, done, total) = {
+            let progress = self.progress.lock().unwrap_or_else(PoisonError::into_inner);
+            (progress.stage, progress.done, progress.total)
+        };
+        Ok(IndexStatus {
+            roots: self.db.roots()?,
+            running: self.running.load(Ordering::Acquire),
+            stage,
+            done,
+            total,
+            asset_count: self.db.visible_asset_count()?,
+            last_indexed_at: self.db.last_indexed_at()?,
+        })
+    }
+
+    /// Records progress and tells the listener, at most every 200 ms unless the stage changed.
+    fn report(&self, stage: IndexStage, done: u64, total: u64) {
+        let due = {
+            let mut progress = self.progress.lock().unwrap_or_else(PoisonError::into_inner);
+            let due = progress.stage != stage
+                || done >= total
+                || progress.last_sent.is_none_or(|at| at.elapsed() >= STATUS_INTERVAL);
+            progress.stage = stage;
+            progress.done = done;
+            progress.total = total;
+            if due {
+                progress.last_sent = Some(Instant::now());
+            }
+            due
+        };
+        if due {
+            self.notify();
+        }
+    }
+
+    fn notify(&self) {
+        let listener = self.listener.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(listener) = listener.as_ref() {
+            match self.index_status() {
+                Ok(status) => listener(&status),
+                Err(e) => log::error!("Cannot read index status: {e}"),
+            }
+        }
+    }
+
+    pub fn set_roots(&self, roots: &[String]) -> KhoResult<()> {
+        let mut cleaned: Vec<String> = roots
+            .iter()
+            .map(|root| root.trim().trim_end_matches('/').to_string())
+            .filter(|root| !root.is_empty())
+            .collect();
+        cleaned.dedup();
+        if let Some(relative) = cleaned.iter().find(|root| !Path::new(root).is_absolute()) {
+            return Err(KhoError::Message(format!(
+                "Đường dẫn phải là đường dẫn đầy đủ: {relative}"
+            )));
+        }
+        self.db.set_roots(&cleaned)
+    }
+
+    /// Starts scanning and thumbnail generation in the background; does nothing when already running.
+    pub fn start_index(self: &Arc<Self>) {
+        if self.running.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let library = Arc::clone(self);
+        let spawned = std::thread::Builder::new()
+            .name("kho-index".to_string())
+            .spawn(move || {
+                if let Err(e) = library.run_index() {
+                    log::error!("Indexing failed: {e}");
+                }
+                library.running.store(false, Ordering::Release);
+                library.report(IndexStage::Idle, 0, 0);
+            });
+        if let Err(e) = spawned {
+            log::error!("Cannot start indexing thread: {e}");
+            self.running.store(false, Ordering::Release);
+        }
+    }
+
+    /// The whole indexing job on the calling thread.
+    pub fn run_index(&self) -> KhoResult<()> {
+        let roots = self.db.roots()?;
+        let started = Instant::now();
+        let summary = scan::scan(&self.db, &roots, &|stage, done, total| self.report(stage, done, total))?;
+        self.db.set_last_indexed_at(&crate::db::now_local())?;
+        log::info!("Scan finished in {:?}: {summary:?}", started.elapsed());
+        self.pregenerate_thumbs()
+    }
+
+    fn pregenerate_thumbs(&self) -> KhoResult<()> {
+        let jobs = self.db.pending_thumbs()?;
+        let total = jobs.len() as u64;
+        let done = AtomicU64::new(0);
+        let started = Instant::now();
+        self.report(IndexStage::Thumbnails, 0, total);
+        self.background.install(|| {
+            jobs.par_iter().for_each(|file| {
+                if self.render_cached(file, Variant::Thumb).is_err() {
+                    log::debug!("No thumbnail for {}", file.path);
+                }
+                let finished = done.fetch_add(1, Ordering::Relaxed) + 1;
+                self.report(IndexStage::Thumbnails, finished, total);
+            });
+        });
+        log::info!("{total} thumbnails made in {:?}", started.elapsed());
+        Ok(())
+    }
+
+    /// Thumbnail or preview JPEG for the UI, rendered on the interactive pool when not cached.
+    pub fn rendition(&self, id: i64, variant: Variant) -> Result<Vec<u8>, NotFound> {
+        let file = self.db.asset_file(id).map_err(|_| NotFound)?;
+        if file.broken || file.thumb_failed {
+            return Err(NotFound);
+        }
+        if let Some(bytes) = MediaCache::read(&self.cache.rendition_path(&file, variant)) {
+            return Ok(bytes);
+        }
+        self.interactive.install(|| self.render_cached(&file, variant))
+    }
+
+    fn render_cached(&self, file: &AssetFile, variant: Variant) -> Result<Vec<u8>, NotFound> {
+        let path = self.cache.rendition_path(file, variant);
+        if let Some(bytes) = MediaCache::read(&path) {
+            self.record_thumb(file, variant, ThumbState::Ready, None);
+            return Ok(bytes);
+        }
+        match media::render(file, variant) {
+            Ok(rendered) => {
+                if let Err(e) = MediaCache::write(&path, &rendered.jpeg) {
+                    log::warn!("Cannot cache {variant:?} of {}: {e}", file.path);
+                }
+                self.record_thumb(file, variant, ThumbState::Ready, rendered.source_size);
+                Ok(rendered.jpeg)
+            }
+            Err(RenderError::Missing) => Err(NotFound),
+            Err(RenderError::Undecodable) => {
+                self.record_thumb(file, Variant::Thumb, ThumbState::Failed, None);
+                Err(NotFound)
+            }
+        }
+    }
+
+    /// A picture no decoder can read is broken; a video without a usable decoder just has no poster.
+    fn record_thumb(&self, file: &AssetFile, variant: Variant, state: ThumbState, size: Option<(u32, u32)>) {
+        let result = if variant == Variant::Preview && state == ThumbState::Ready {
+            let Some(size) = size else { return };
+            self.db.fill_dimensions(file.id, size)
+        } else {
+            let broken = state == ThumbState::Failed && file.kind == AssetKind::Image;
+            self.db.set_thumb_state(file.id, state, broken, size)
+        };
+        if let Err(e) = result {
+            log::warn!("Cannot record thumbnail state of {}: {e}", file.path);
+        }
+    }
+
+    pub fn face(&self, face_id: i64) -> Result<Vec<u8>, NotFound> {
+        let face = self.db.face_crop(face_id).map_err(|_| NotFound)?;
+        let file = self.db.asset_file(face.asset_id).map_err(|_| NotFound)?;
+        let path = self.cache.face_path(face_id, &file, face.bbox);
+        if let Some(bytes) = MediaCache::read(&path) {
+            return Ok(bytes);
+        }
+        let jpeg = self
+            .interactive
+            .install(|| media::render_face(&file, face.bbox))
+            .map_err(|_| NotFound)?;
+        if let Err(e) = MediaCache::write(&path, &jpeg) {
+            log::warn!("Cannot cache face {face_id}: {e}");
+        }
+        Ok(jpeg)
+    }
+
+    /// Moves trashed files to the macOS Trash, then forgets them. A file that cannot be moved stays in the
+    /// app's trash and its error is reported.
+    pub fn empty_trash(&self, ids: Option<&[i64]>) -> KhoResult<EmptyTrashResult> {
+        let files = self.db.trashed_files(ids)?;
+        let context = trash_context();
+        let mut result = EmptyTrashResult::default();
+        let mut moved_ids = Vec::with_capacity(files.len());
+        for (id, path) in files {
+            let file_path = Path::new(&path);
+            if !file_path.exists() {
+                result
+                    .errors
+                    .push(format!("{path}: không tìm thấy tệp (ổ đĩa chưa được cắm?)"));
+                continue;
+            }
+            match context.delete(file_path) {
+                Ok(()) => {
+                    moved_ids.push(id);
+                    result.moved += 1;
+                }
+                Err(e) => result.errors.push(format!("{path}: {e}")),
+            }
+        }
+        for chunk in moved_ids.chunks(500) {
+            self.db.delete_assets(chunk)?;
+        }
+        Ok(result)
+    }
+
+    pub fn reveal_in_finder(&self, id: i64) -> KhoResult<()> {
+        let file = self.db.asset_file(id)?;
+        if !Path::new(&file.path).exists() {
+            return Err(KhoError::NotFound(format!("tệp {}", file.path)));
+        }
+        let status = std::process::Command::new("open")
+            .arg("-R")
+            .arg(&file.path)
+            .status()
+            .map_err(|e| KhoError::io("open", e))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(KhoError::Message(format!("Không mở được Finder cho {}", file.path)))
+        }
+    }
+}
+
+/// `NSFileManager` needs no extra permission and reports each file; the Finder method would prompt for
+/// automation access and fails for a whole batch at once.
+fn trash_context() -> trash::TrashContext {
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(unused_mut, reason = "only macOS configures the context")
+    )]
+    let mut context = trash::TrashContext::default();
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        context.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    context
+}

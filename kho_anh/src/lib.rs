@@ -1,0 +1,100 @@
+//! Kho Ảnh backend: SQLite index of a photo library, thumbnails, the `kho://` media protocol and the Tauri
+//! commands used by the Svelte UI in `ui/`.
+
+mod commands;
+pub mod db;
+pub mod error;
+pub mod library;
+pub mod media;
+pub mod model;
+pub mod paths;
+pub mod protocol;
+pub mod scan;
+pub mod search;
+pub mod tiles;
+
+use std::sync::Arc;
+
+use tauri::{Emitter, Manager};
+
+use crate::library::Library;
+
+fn log_filter(record: &log::Record<'_>) -> bool {
+    record.module_path().is_none_or(|module| {
+        ["kho_anh", "czkawka", "log_panics", "tauri"]
+            .iter()
+            .any(|m| module.starts_with(m))
+    })
+}
+
+pub fn run() {
+    czkawka_core::common::logger::setup_logger(false, "kho_anh", log_filter);
+    let data_dir = paths::data_dir();
+    let cache_dir = paths::cache_dir();
+    log::info!("Library database in {data_dir:?}, cache in {cache_dir:?}");
+    let library = match Library::open(&data_dir, &cache_dir) {
+        Ok(library) => Arc::new(library),
+        Err(e) => {
+            log::error!("Cannot open the library: {e}");
+            std::process::exit(1);
+        }
+    };
+    let protocol_library = Arc::clone(&library);
+
+    let result = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol("kho", move |_context, request, responder| {
+            let library = Arc::clone(&protocol_library);
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(protocol::handle(&library, &request));
+            });
+        })
+        .manage(Arc::clone(&library))
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            library.set_listener(Box::new(move |status| {
+                if let Err(e) = handle.emit("index-status", status) {
+                    log::warn!("Cannot send index status: {e}");
+                }
+            }));
+            let has_roots = library.db.roots().is_ok_and(|roots| !roots.is_empty());
+            if has_roots {
+                app.state::<Arc<Library>>().start_index();
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_roots,
+            commands::set_roots,
+            commands::start_index,
+            commands::index_status,
+            commands::timeline_buckets,
+            commands::bucket_assets,
+            commands::asset_detail,
+            commands::set_favorite,
+            commands::trash_assets,
+            commands::restore_assets,
+            commands::empty_trash,
+            commands::list_albums,
+            commands::create_album,
+            commands::rename_album,
+            commands::delete_album,
+            commands::add_to_album,
+            commands::remove_from_album,
+            commands::memories,
+            commands::map_points,
+            commands::search_assets,
+            commands::list_people,
+            commands::rename_person,
+            commands::merge_people,
+            commands::set_person_hidden,
+            commands::ml_status,
+            commands::start_ml,
+            commands::reveal_in_finder,
+        ])
+        .run(tauri::generate_context!());
+    if let Err(e) = result {
+        log::error!("Kho Anh stopped with an error: {e}");
+        std::process::exit(1);
+    }
+}

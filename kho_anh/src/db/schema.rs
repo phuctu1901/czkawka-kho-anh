@@ -1,0 +1,99 @@
+use rusqlite::Connection;
+
+use crate::error::KhoResult;
+
+/// One entry per schema version; `user_version` holds how many have been applied.
+const MIGRATIONS: &[&str] = &["
+CREATE TABLE assets (
+    id INTEGER PRIMARY KEY,
+    path TEXT NOT NULL UNIQUE,
+    folder TEXT NOT NULL,
+    file_name TEXT NOT NULL,
+    stem_key TEXT NOT NULL,
+    ext TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    mtime INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('image', 'video')),
+    width INTEGER NOT NULL DEFAULT 0,
+    height INTEGER NOT NULL DEFAULT 0,
+    taken_at TEXT,
+    date_source TEXT,
+    make TEXT,
+    model TEXT,
+    lens TEXT,
+    f_number REAL,
+    exposure REAL,
+    iso INTEGER,
+    focal REAL,
+    lat REAL,
+    lon REAL,
+    duration_ms INTEGER,
+    favorite INTEGER NOT NULL DEFAULT 0,
+    trashed_at TEXT,
+    broken INTEGER NOT NULL DEFAULT 0,
+    offline INTEGER NOT NULL DEFAULT 0,
+    live_photo_video_id INTEGER,
+    hidden_live_video INTEGER NOT NULL DEFAULT 0,
+    thumb_ok INTEGER NOT NULL DEFAULT 0,
+    faces_done INTEGER NOT NULL DEFAULT 0,
+    search_text TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX assets_taken_at ON assets (taken_at);
+CREATE INDEX assets_live_pair ON assets (folder, stem_key);
+
+CREATE TABLE albums (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    cover_id INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE album_assets (
+    album_id INTEGER NOT NULL REFERENCES albums (id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES assets (id) ON DELETE CASCADE,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (album_id, asset_id)
+) WITHOUT ROWID;
+CREATE INDEX album_assets_asset ON album_assets (asset_id);
+
+CREATE TABLE people (
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    cover_face_id INTEGER
+);
+CREATE TABLE faces (
+    id INTEGER PRIMARY KEY,
+    asset_id INTEGER NOT NULL REFERENCES assets (id) ON DELETE CASCADE,
+    person_id INTEGER REFERENCES people (id) ON DELETE SET NULL,
+    x1 REAL NOT NULL,
+    y1 REAL NOT NULL,
+    x2 REAL NOT NULL,
+    y2 REAL NOT NULL,
+    score REAL NOT NULL,
+    embedding BLOB NOT NULL
+);
+CREATE INDEX faces_asset ON faces (asset_id);
+CREATE INDEX faces_person ON faces (person_id);
+
+CREATE TABLE clip_embeddings (
+    asset_id INTEGER PRIMARY KEY REFERENCES assets (id) ON DELETE CASCADE,
+    embedding BLOB NOT NULL
+);
+
+CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+"];
+
+pub fn migrate(conn: &mut Connection) -> KhoResult<()> {
+    let applied: usize = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    for (version, sql) in MIGRATIONS.iter().enumerate().skip(applied) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", version + 1)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
