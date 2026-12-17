@@ -5,6 +5,8 @@ members = [
     "czkawka_gui",
     "cedinia",
     "krokiet",
+    "kho_anh",
+    "kho_anh_ml",
 ]
 exclude = [
     "misc/test_read_perf",
