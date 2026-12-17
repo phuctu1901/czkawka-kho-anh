@@ -388,7 +388,7 @@ export const vi = {
     autoBackupHint: 'Tự tải ảnh mới lên khi thư viện có thay đổi.',
     limit: 'Giới hạn băng thông',
     limitHint: 'Để mạng không bị chậm khi đang sao lưu.',
-    limitUnit: 'Kbps',
+    limitUnit: 'KB/giây',
     appendOnly: 'Sao lưu chỉ thêm, không tự xoá trên Drive. Xoá ảnh trong Kho Ảnh không xoá bản đã sao lưu.',
     quotaWarning: (need: string, free: string) =>
       `Còn ${need} cần tải lên nhưng Google Drive chỉ còn trống ${free}. Hãy nâng gói dung lượng trước khi sao lưu hết.`,
