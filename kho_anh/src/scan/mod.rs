@@ -9,19 +9,23 @@ pub mod tests;
 
 use std::{
     collections::{HashMap, HashSet},
+    fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     time::UNIX_EPOCH,
 };
 
 use czkawka_core::common::{consts::VIDEO_FILES_EXTENSIONS, image_extensions::IMAGE_EXTENSIONS};
 use rayon::prelude::*;
-use walkdir::WalkDir;
 
 use crate::{
     db::Db,
     error::KhoResult,
     model::{AssetKind, IndexStage},
 };
+
+/// Progress callback shared by the parallel walk and metadata reading.
+pub type Progress<'a> = dyn Fn(IndexStage, u64, u64) + Sync + 'a;
 
 /// Files read and written per transaction.
 const BATCH: usize = 256;
@@ -65,8 +69,8 @@ pub fn kind_of(path: &Path) -> Option<AssetKind> {
     }
 }
 
-fn is_hidden(entry: &walkdir::DirEntry) -> bool {
-    entry.depth() > 0 && entry.file_name().to_str().is_some_and(|name| name.starts_with('.'))
+fn is_hidden(name: &std::ffi::OsStr) -> bool {
+    name.to_str().is_some_and(|name| name.starts_with('.'))
 }
 
 fn mtime_nanos(metadata: &std::fs::Metadata) -> i64 {
@@ -77,13 +81,8 @@ fn mtime_nanos(metadata: &std::fs::Metadata) -> i64 {
         .map_or(0, |duration| i64::try_from(duration.as_nanos()).unwrap_or(i64::MAX))
 }
 
-fn found_file(root: &Path, entry: &walkdir::DirEntry) -> Option<Found> {
-    if !entry.file_type().is_file() {
-        return None;
-    }
-    let path = entry.path();
+fn found_file(root: &Path, path: &Path, metadata: &std::fs::Metadata) -> Option<Found> {
     let kind = kind_of(path)?;
-    let metadata = entry.metadata().ok()?;
     let parent = path.parent()?;
     Some(Found {
         path: path.to_str()?.to_string(),
@@ -93,42 +92,67 @@ fn found_file(root: &Path, entry: &walkdir::DirEntry) -> Option<Found> {
         stem_key: path.file_stem()?.to_str()?.to_lowercase(),
         ext: path.extension()?.to_str()?.to_ascii_lowercase(),
         size: i64::try_from(metadata.len()).ok()?,
-        mtime: mtime_nanos(&metadata),
+        mtime: mtime_nanos(metadata),
         kind,
     })
 }
 
 /// Media files under `root` and the folders that could not be read (their old rows must not be dropped).
-fn walk(root: &Path, progress: &dyn Fn(IndexStage, u64, u64)) -> (Vec<Found>, Vec<PathBuf>) {
+fn walk(root: &Path, progress: &Progress<'_>) -> (Vec<Found>, Vec<PathBuf>) {
+    let counter = AtomicU64::new(0);
+    let (mut found, unreadable) = walk_dir(root, root, &counter, progress);
+    found.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    (found, unreadable)
+}
+
+/// Folders are read in parallel: an external drive answers each folder slowly, and libraries such as Immich's
+/// upload folder split files into tens of thousands of small folders.
+fn walk_dir(root: &Path, dir: &Path, counter: &AtomicU64, progress: &Progress<'_>) -> (Vec<Found>, Vec<PathBuf>) {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) => {
+            log::warn!("Cannot read {}: {error}", dir.display());
+            return (Vec::new(), vec![dir.to_path_buf()]);
+        }
+    };
     let mut found = Vec::new();
-    let mut unreadable = Vec::new();
-    for entry in WalkDir::new(root)
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(|e| !is_hidden(e))
-    {
-        match entry {
-            Ok(entry) => {
-                if let Some(file) = found_file(root, &entry) {
-                    found.push(file);
-                    if found.len() % 500 == 0 {
-                        progress(IndexStage::Scanning, found.len() as u64, 0);
-                    }
-                }
-            }
-            Err(error) => {
-                log::warn!("Cannot read {:?}: {error}", error.path());
-                if let Some(path) = error.path() {
-                    unreadable.push(path.to_path_buf());
-                }
+    let mut subdirs = Vec::new();
+    for entry in entries.flatten() {
+        if is_hidden(&entry.file_name()) {
+            continue;
+        }
+        let Ok(file_type) = entry.file_type() else { continue };
+        let path = entry.path();
+        if file_type.is_dir() {
+            subdirs.push(path);
+        } else if file_type.is_file()
+            && kind_of(&path).is_some()
+            && let Some(file) = entry
+                .metadata()
+                .ok()
+                .and_then(|metadata| found_file(root, &path, &metadata))
+        {
+            found.push(file);
+            let count = counter.fetch_add(1, Ordering::Relaxed) + 1;
+            if count.is_multiple_of(500) {
+                progress(IndexStage::Scanning, count, 0);
             }
         }
+    }
+    let nested: Vec<(Vec<Found>, Vec<PathBuf>)> = subdirs
+        .par_iter()
+        .map(|subdir| walk_dir(root, subdir, counter, progress))
+        .collect();
+    let mut unreadable = Vec::new();
+    for (files, failed) in nested {
+        found.extend(files);
+        unreadable.extend(failed);
     }
     (found, unreadable)
 }
 
 /// Scans every root; a root that cannot be reached keeps its rows, marked offline.
-pub fn scan(db: &Db, roots: &[String], progress: &dyn Fn(IndexStage, u64, u64)) -> KhoResult<ScanSummary> {
+pub fn scan(db: &Db, roots: &[String], progress: &Progress<'_>) -> KhoResult<ScanSummary> {
     let mut summary = ScanSummary {
         removed: store::prune_outside_roots(db, roots)?,
         ..ScanSummary::default()
@@ -140,7 +164,7 @@ pub fn scan(db: &Db, roots: &[String], progress: &dyn Fn(IndexStage, u64, u64)) 
     Ok(summary)
 }
 
-fn scan_root(db: &Db, root: &str, progress: &dyn Fn(IndexStage, u64, u64), summary: &mut ScanSummary) -> KhoResult<()> {
+fn scan_root(db: &Db, root: &str, progress: &Progress<'_>, summary: &mut ScanSummary) -> KhoResult<()> {
     let root_path = Path::new(root);
     if !root_path.is_dir() {
         log::warn!("Library folder {root} is not reachable, keeping its photos as offline");
@@ -194,7 +218,7 @@ fn read_and_store(
     root: &Path,
     files: &[&Found],
     existing: &HashMap<String, store::Existing>,
-    progress: &dyn Fn(IndexStage, u64, u64),
+    progress: &Progress<'_>,
 ) -> KhoResult<()> {
     let total = files.len() as u64;
     progress(IndexStage::Reading, 0, total);
