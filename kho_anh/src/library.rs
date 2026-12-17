@@ -5,23 +5,29 @@ use std::{
     path::Path,
     sync::{
         Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
 
-use rayon::prelude::*;
+use kho_anh_ml::Backend;
 
 use crate::{
     db::{AssetFile, Db, ThumbState},
     error::{KhoError, KhoResult},
     media::{self, MediaCache, RenderError, Variant},
+    ml::MlEngine,
     model::{AssetKind, EmptyTrashResult, IndexStage, IndexStatus},
+    priority::Priority,
     scan,
     tiles::TileProxy,
 };
 
 const STATUS_INTERVAL: Duration = Duration::from_millis(200);
+/// Background threads reading the library drive: a USB disk answers a few hundred reads per second.
+const BACKGROUND_THREADS: usize = 3;
+/// Folder walk and metadata threads when the library is already indexed, so a rescan leaves the drive to the UI.
+const RESCAN_THREADS: usize = 4;
 
 pub type StatusListener = Box<dyn Fn(&IndexStatus) + Send + Sync>;
 
@@ -33,13 +39,16 @@ pub struct Library {
     pub db: Db,
     pub cache: MediaCache,
     pub tiles: TileProxy,
+    pub ml: MlEngine,
+    pub priority: Priority,
     running: AtomicBool,
     progress: Mutex<Progress>,
     listener: Mutex<Option<StatusListener>>,
     /// Requests from the UI: as many threads as cores, default priority.
     interactive: rayon::ThreadPool,
-    /// Pre-generation after indexing: half the cores at utility priority, so the UI always wins.
-    background: rayon::ThreadPool,
+    /// Thumbnails after indexing and AI decoding: a few threads at utility priority. The library drive, not the
+    /// CPU, limits this work, and the workers also step aside for interactive requests (`priority`).
+    pub(crate) background: rayon::ThreadPool,
 }
 
 #[derive(Default)]
@@ -76,16 +85,26 @@ fn lower_thread_priority() {}
 
 impl Library {
     pub fn open(data_dir: &Path, cache_dir: &Path) -> KhoResult<Self> {
+        Self::open_with(
+            data_dir,
+            cache_dir,
+            MlEngine::new(crate::paths::models_dir(data_dir), Backend::default()),
+        )
+    }
+
+    pub fn open_with(data_dir: &Path, cache_dir: &Path, ml: MlEngine) -> KhoResult<Self> {
         let cores = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
         Ok(Self {
             db: Db::open(&data_dir.join("library.db"))?,
             cache: MediaCache::new(cache_dir),
             tiles: TileProxy::new(cache_dir).map_err(KhoError::Message)?,
+            ml,
+            priority: Priority::default(),
             running: AtomicBool::new(false),
             progress: Mutex::new(Progress::default()),
             listener: Mutex::new(None),
             interactive: build_pool("render", cores, false)?,
-            background: build_pool("pregen", (cores / 2).max(1), true)?,
+            background: build_pool("pregen", (cores / 2).clamp(1, BACKGROUND_THREADS), true)?,
         })
     }
 
@@ -163,11 +182,18 @@ impl Library {
         let spawned = std::thread::Builder::new()
             .name("kho-index".to_string())
             .spawn(move || {
-                if let Err(e) = library.run_index() {
-                    log::error!("Indexing failed: {e}");
-                }
+                let activity = crate::activity::Activity::begin("Indexing the photo library");
+                let indexed = library.run_index();
+                drop(activity);
                 library.running.store(false, Ordering::Release);
                 library.report(IndexStage::Idle, 0, 0);
+                match indexed {
+                    // New pictures get their AI analysis once the models are there; the first download is the
+                    // user's choice (`start_ml`).
+                    Ok(()) if library.ml.models_ready() => library.start_ml(),
+                    Ok(()) => {}
+                    Err(e) => log::error!("Indexing failed: {e}"),
+                }
             });
         if let Err(e) = spawned {
             log::error!("Cannot start indexing thread: {e}");
@@ -179,26 +205,51 @@ impl Library {
     pub fn run_index(&self) -> KhoResult<()> {
         let roots = self.db.roots()?;
         let started = Instant::now();
-        let summary = scan::scan(&self.db, &roots, &|stage, done, total| self.report(stage, done, total))?;
+        // The first index uses every core (folder reads on a slow drive overlap well); a rescan of a library the
+        // user is already browsing stays narrow, low priority and pauses for interactive requests.
+        let rescan = self.db.visible_asset_count()? > 0;
+        let cores = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
+        let pool = if rescan {
+            build_pool("rescan", RESCAN_THREADS.min(cores), true)?
+        } else {
+            build_pool("scan", cores, false)?
+        };
+        let summary = pool.install(|| {
+            scan::scan(&self.db, &roots, &|stage, done, total| {
+                if rescan {
+                    self.priority.yield_to_interactive();
+                }
+                self.report(stage, done, total);
+            })
+        })?;
+        drop(pool);
+        self.ml.forget_embeddings();
         self.db.set_last_indexed_at(&crate::db::now_local())?;
         log::info!("Scan finished in {:?}: {summary:?}", started.elapsed());
         self.pregenerate_thumbs()
     }
 
-    fn pregenerate_thumbs(&self) -> KhoResult<()> {
+    pub(crate) fn pregenerate_thumbs(&self) -> KhoResult<()> {
         let jobs = self.db.pending_thumbs()?;
         let total = jobs.len() as u64;
         let done = AtomicU64::new(0);
         let started = Instant::now();
         self.report(IndexStage::Thumbnails, 0, total);
-        self.background.install(|| {
-            jobs.par_iter().for_each(|file| {
-                if self.render_cached(file, Variant::Thumb).is_err() {
-                    log::debug!("No thumbnail for {}", file.path);
-                }
-                let finished = done.fetch_add(1, Ordering::Relaxed) + 1;
-                self.report(IndexStage::Thumbnails, finished, total);
-            });
+        // Workers take jobs in order (newest first, the top of the timeline) instead of splitting the list.
+        let next = AtomicUsize::new(0);
+        self.background.scope(|scope| {
+            for _ in 0..self.background.current_num_threads() {
+                scope.spawn(|_| {
+                    while let Some(file) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        self.priority.yield_to_interactive();
+                        if self.render_cached(file, Variant::Thumb).is_err() {
+                            log::debug!("No thumbnail for {}", file.path);
+                        }
+                        let finished = done.fetch_add(1, Ordering::Relaxed) + 1;
+                        self.report(IndexStage::Thumbnails, finished, total);
+                    }
+                });
+            }
         });
         log::info!("{total} thumbnails made in {:?}", started.elapsed());
         Ok(())
@@ -213,6 +264,7 @@ impl Library {
         if let Some(bytes) = MediaCache::read(&self.cache.rendition_path(&file, variant)) {
             return Ok(bytes);
         }
+        self.priority.interactive();
         self.interactive.install(|| self.render_cached(&file, variant))
     }
 
@@ -259,6 +311,7 @@ impl Library {
         if let Some(bytes) = MediaCache::read(&path) {
             return Ok(bytes);
         }
+        self.priority.interactive();
         let jpeg = self
             .interactive
             .install(|| media::render_face(&file, face.bbox))

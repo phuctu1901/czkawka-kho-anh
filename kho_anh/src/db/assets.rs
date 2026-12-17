@@ -27,9 +27,10 @@ pub struct AssetFile {
 /// An asset still waiting for its timeline thumbnail.
 pub type ThumbJob = AssetFile;
 
-const FILE_COLUMNS: &str = "a.id, a.path, a.kind, a.size, a.mtime, a.width, a.height, a.broken, a.thumb_ok = 2";
+pub(super) const FILE_COLUMNS: &str =
+    "a.id, a.path, a.kind, a.size, a.mtime, a.width, a.height, a.broken, a.thumb_ok = 2";
 
-fn file_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AssetFile> {
+pub(super) fn file_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AssetFile> {
     let kind: String = row.get(2)?;
     Ok(AssetFile {
         id: row.get(0)?,
@@ -171,7 +172,7 @@ impl Db {
         self.with(|conn| {
             let sql = format!(
                 "SELECT {FILE_COLUMNS} FROM assets a WHERE a.thumb_ok = 0 AND a.broken = 0 AND a.offline = 0 \
-                 AND a.hidden_live_video = 0 ORDER BY a.taken_at DESC"
+                 AND a.hidden_live_video = 0 ORDER BY a.taken_at IS NULL, a.taken_at DESC, a.id DESC"
             );
             let mut stmt = conn.prepare(&sql)?;
             let rows = stmt.query_map([], file_from_row)?;

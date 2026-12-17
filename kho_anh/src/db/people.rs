@@ -3,7 +3,7 @@ use rusqlite::{OptionalExtension, params, params_from_iter};
 use super::{Db, placeholders};
 use crate::{
     error::{KhoError, KhoResult},
-    model::{MlStatus, Person},
+    model::Person,
 };
 
 /// A stored face with the file it was found in; the box is in pixels of the upright full-size picture.
@@ -101,26 +101,6 @@ impl Db {
             )
             .optional()?
             .ok_or_else(|| KhoError::NotFound(format!("khuôn mặt #{face_id}")))
-        })
-    }
-
-    /// Progress counters of the on-device AI; the models themselves are not part of this crate.
-    pub fn ml_counts(&self) -> KhoResult<MlStatus> {
-        self.with(|conn| {
-            let (total, clip_done, faces_done) = conn.query_row(
-                "SELECT count(*), \
-                 (SELECT count(*) FROM clip_embeddings), \
-                 coalesce(sum(faces_done), 0) \
-                 FROM assets WHERE kind = 'image' AND broken = 0",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-            )?;
-            Ok(MlStatus {
-                clip_done,
-                faces_done,
-                total,
-                ..MlStatus::default()
-            })
         })
     }
 }

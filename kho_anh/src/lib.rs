@@ -1,13 +1,16 @@
 //! Kho Ảnh backend: SQLite index of a photo library, thumbnails, the `kho://` media protocol and the Tauri
 //! commands used by the Svelte UI in `ui/`.
 
+pub mod activity;
 mod commands;
 pub mod db;
 pub mod error;
 pub mod library;
 pub mod media;
+pub mod ml;
 pub mod model;
 pub mod paths;
+pub mod priority;
 pub mod protocol;
 pub mod scan;
 pub mod search;
@@ -43,6 +46,7 @@ pub fn run() {
         }
     };
     let protocol_library = Arc::clone(&library);
+    let exit_library = Arc::clone(&library);
 
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -58,6 +62,12 @@ pub fn run() {
             library.set_listener(Box::new(move |status| {
                 if let Err(e) = handle.emit("index-status", status) {
                     log::warn!("Cannot send index status: {e}");
+                }
+            }));
+            let ml_handle = app.handle().clone();
+            library.ml.set_listener(Box::new(move |status| {
+                if let Err(e) = ml_handle.emit("ml-status", status) {
+                    log::warn!("Cannot send AI status: {e}");
                 }
             }));
             let has_roots = library.db.roots().is_ok_and(|roots| !roots.is_empty());
@@ -95,9 +105,16 @@ pub fn run() {
             commands::start_ml,
             commands::reveal_in_finder,
         ])
-        .run(tauri::generate_context!());
-    if let Err(e) = result {
-        log::error!("Kho Anh stopped with an error: {e}");
-        std::process::exit(1);
+        .build(tauri::generate_context!());
+    match result {
+        Ok(app) => app.run(move |_, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                exit_library.ml.request_stop();
+            }
+        }),
+        Err(e) => {
+            log::error!("Kho Anh stopped with an error: {e}");
+            std::process::exit(1);
+        }
     }
 }

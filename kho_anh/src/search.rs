@@ -12,7 +12,7 @@ use crate::{
     model::AssetSummary,
 };
 
-const MAX_LIMIT: u32 = 5000;
+pub const MAX_LIMIT: u32 = 5000;
 
 /// Lowercase without Vietnamese (and other Latin) diacritics; works on composed and decomposed text,
 /// since macOS file names are often stored decomposed.

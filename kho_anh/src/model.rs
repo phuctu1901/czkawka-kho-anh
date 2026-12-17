@@ -200,6 +200,8 @@ pub struct MlStatus {
     pub faces_done: i64,
     pub total: i64,
     pub running: bool,
+    /// The image models are loading; the first time on `CoreML` this compiles them for minutes.
+    pub preparing: bool,
 }
 
 #[derive(Serialize, Clone, PartialEq, Eq, Debug, Default)]

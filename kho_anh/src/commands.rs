@@ -6,13 +6,12 @@ use std::sync::Arc;
 use tauri::State;
 
 use crate::{
-    error::{KhoError, KhoResult},
+    error::KhoResult,
     library::Library,
     model::{
         Album, AssetDetail, AssetFilter, AssetSummary, EmptyTrashResult, IndexStatus, MapPoint, Memory, MlStatus,
         Person, TimelineBucket,
     },
-    search,
 };
 
 type Lib<'a> = State<'a, Arc<Library>>;
@@ -131,10 +130,7 @@ pub async fn map_points(library: Lib<'_>, filter: Option<AssetFilter>) -> Comman
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn search_assets(library: Lib<'_>, query: String, limit: Option<u32>) -> CommandResult<Vec<AssetSummary>> {
-    blocking(&library, move |l| {
-        search::search_text(&l.db, &query, limit.unwrap_or(500))
-    })
-    .await
+    blocking(&library, move |l| l.search(&query, limit.unwrap_or(500))).await
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -159,12 +155,13 @@ pub async fn set_person_hidden(library: Lib<'_>, id: i64, hidden: bool) -> Comma
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn ml_status(library: Lib<'_>) -> CommandResult<MlStatus> {
-    blocking(&library, |l| l.db.ml_counts()).await
+    blocking(&library, |l| l.ml.status(&l.db)).await
 }
 
 #[tauri::command(rename_all = "camelCase")]
-pub async fn start_ml() -> CommandResult<()> {
-    Err(KhoError::Message("Chưa tích hợp AI".to_string()).to_string())
+pub async fn start_ml(library: Lib<'_>) -> CommandResult<()> {
+    library.start_ml();
+    Ok(())
 }
 
 #[tauri::command(rename_all = "camelCase")]

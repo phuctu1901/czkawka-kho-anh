@@ -134,6 +134,7 @@ fn original(library: &Library, id: i64, range: Option<&str>) -> Response<Vec<u8>
     let Ok(file) = library.db.asset_file(id) else {
         return status(StatusCode::NOT_FOUND);
     };
+    library.priority.interactive();
     let path = Path::new(&file.path);
     let Ok(mut handle) = File::open(path) else {
         return status(StatusCode::NOT_FOUND);

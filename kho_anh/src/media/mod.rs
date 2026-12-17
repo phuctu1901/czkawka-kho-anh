@@ -147,6 +147,26 @@ fn decode_video_frame(path: &Path, bound: u32) -> Result<Image, RenderError> {
     fallback::video_frame(path, bound).ok_or(RenderError::Undecodable)
 }
 
+/// Upright 8-bit RGB picture of an asset for the AI (a poster frame for videos), long side at most `long_side`,
+/// with the upright size of the source when the decoder knows it.
+pub fn decode_rgb(file: &AssetFile, long_side: u32) -> Result<(Image, Option<(u32, u32)>), RenderError> {
+    let path = Path::new(&file.path);
+    if !path.is_file() {
+        return Err(RenderError::Missing);
+    }
+    let (image, source_size) = match file.kind {
+        AssetKind::Image => decode_image(path, Some(long_side))?,
+        AssetKind::Video => (decode_video_frame(path, long_side)?, None),
+    };
+    let image = displayable(image)?;
+    let image = if image.color() == ColorType::Rgb {
+        image
+    } else {
+        image.to_color(ColorType::Rgb)
+    };
+    Ok((image, source_size))
+}
+
 /// Upright size of an image file read from its header (macOS) or `None` when that needs a full decode.
 pub fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
     #[cfg(target_os = "macos")]

@@ -55,7 +55,7 @@ fn migrations_are_idempotent() {
     let version: i64 = db
         .with(|conn| Ok(conn.pragma_query_value(None, "user_version", |row| row.get(0))?))
         .unwrap();
-    assert_eq!(version, 1);
+    assert_eq!(version, 2);
     let mode: String = db
         .with(|conn| Ok(conn.pragma_query_value(None, "journal_mode", |row| row.get(0))?))
         .unwrap();
@@ -412,7 +412,7 @@ fn people_and_faces() {
     assert!(t.db.rename_person(binh, "x").is_err());
     assert_eq!(t.db.face_crop(face_a).unwrap().bbox, [1.0, 2.0, 11.0, 12.0]);
 
-    let ml = t.db.ml_counts().unwrap();
+    let ml = t.db.ml_counts(crate::ml::CLIP_MODEL).unwrap();
     assert_eq!(
         (ml.models_ready, ml.total, ml.clip_done, ml.faces_done),
         (false, 2, 0, 0)

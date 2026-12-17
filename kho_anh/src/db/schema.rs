@@ -3,7 +3,8 @@ use rusqlite::Connection;
 use crate::error::KhoResult;
 
 /// One entry per schema version; `user_version` holds how many have been applied.
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
 CREATE TABLE assets (
     id INTEGER PRIMARY KEY,
     path TEXT NOT NULL UNIQUE,
@@ -85,7 +86,17 @@ CREATE TABLE settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
-"];
+",
+    "
+DROP TABLE clip_embeddings;
+CREATE TABLE clip_embeddings (
+    asset_id INTEGER PRIMARY KEY REFERENCES assets (id) ON DELETE CASCADE,
+    model TEXT NOT NULL,
+    embedding BLOB NOT NULL
+);
+CREATE INDEX people_hidden ON people (hidden);
+",
+];
 
 pub fn migrate(conn: &mut Connection) -> KhoResult<()> {
     let applied: usize = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;

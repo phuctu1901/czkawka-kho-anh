@@ -20,6 +20,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 czkawka_core = { path = "../czkawka_core", version = "12.0.2" }
+kho_anh_ml = { path = "../kho_anh_ml", version = "0.1.0" }
 imagia = { version = "0.2.0", default-features = false, features = ["common", "farbfeld", "raw", "resize", "metadata"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
@@ -39,7 +40,7 @@ thiserror = "2.0"
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSArray", "NSValue", "NSError", "NSDate", "NSObject"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSArray", "NSValue", "NSError", "NSDate", "NSObject", "NSProcessInfo"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFBase", "CFString", "CFURL", "CFDictionary", "CFNumber", "CFData", "CFArray", "CFCGTypes"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGImage", "CGContext", "CGBitmapContext", "CGColorSpace", "CGGeometry"] }
 objc2-image-io = { version = "0.3", default-features = false, features = ["std", "CGImageSource", "CGImageProperties", "objc2-core-graphics"] }

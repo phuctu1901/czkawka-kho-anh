@@ -29,3 +29,8 @@ pub fn cache_dir() -> PathBuf {
         home().join(".cache").join(APP_ID)
     }
 }
+
+/// AI model files (about 1.7 GB), `<data dir>/models`; `KHO_ANH_MODELS_DIR` overrides it.
+pub fn models_dir(data_dir: &std::path::Path) -> PathBuf {
+    env::var_os("KHO_ANH_MODELS_DIR").map_or_else(|| data_dir.join("models"), PathBuf::from)
+}

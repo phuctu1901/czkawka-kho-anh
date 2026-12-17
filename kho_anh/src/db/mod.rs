@@ -3,6 +3,7 @@
 mod albums;
 mod assets;
 mod filter;
+mod ml;
 mod people;
 mod schema;
 mod settings;
@@ -16,6 +17,7 @@ use std::{
 };
 
 pub use assets::{AssetFile, ThumbJob, ThumbState};
+pub use ml::{FaceRecord, MlJob, MlResult};
 use rusqlite::{Connection, OpenFlags};
 
 use crate::{
