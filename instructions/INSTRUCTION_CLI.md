@@ -20,6 +20,7 @@ Czkawka CLI is a terminal frontend for `czkawka_core` that exposes all scanning 
   - [music - Same Music](#music---same-music)
   - [symlinks - Invalid Symlinks](#symlinks---invalid-symlinks)
   - [broken - Broken Files](#broken---broken-files)
+  - [organize - Photo Organizer](#organize---photo-organizer)
   - [ext - Bad Extensions](#ext---bad-extensions)
   - [bad-names](#bad-names)
   - [exif-remover](#exif-remover)
@@ -421,7 +422,7 @@ Finds files that fail to open correctly with their expected library.
 
 | Value | Checks |
 |-------|--------|
-| `IMAGE` | jpg, jpeg, png, tiff, gif, bmp, ico, webp, exr, avif, others |
+| `IMAGE` | jpg, jpeg, png, tiff, gif, bmp, ico, webp, exr, avif, heic, others (not RAW) |
 | `AUDIO` | mp3, flac, wav, ogg, m4a, aac, others |
 | `PDF` | pdf |
 | `ARCHIVE` | zip, 7z, gz/tgz, tar, zst, bz2, xz |
@@ -432,9 +433,50 @@ Finds files that fail to open correctly with their expected library.
 
 False positives are possible. Verify files manually before deletion.
 
+Data after the end of a complete JPEG (extra pictures from phones, motion photo trailers, padding) is not reported.
+
+For every broken image the output names a readable **good copy** when one is found in the scanned folders, with how it matched:
+`NameAndSize` (same name without copy suffixes such as ` - Copy` or ` (2)`, same size), `Name` (same name, other size) or `Size` (same size only, check it by hand).
+Broken files stored under generated names borrow the names of byte-identical broken twins, so a photo library copy still finds the original.
+
 Example:
 ```shell
 czkawka_cli broken -d /home/kicikici/ -x jpg -f results.txt
+```
+
+---
+
+### organize - Photo Organizer
+
+```shell
+czkawka_cli organize -d <dirs> -o <output_folder> [options]
+czkawka_cli organize-undo -o <output_folder>        # or -j <journal>
+```
+
+Sorts photos and videos into dated folders under the output folder, which may also be one of the scanned folders.
+Without `--apply` it only prints the plan and changes nothing.
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `-o` / `--output-folder` | | Root of the organized library |
+| `-l` / `--layout` | `year-month` | `year`, `year-month` or `year-month-day` |
+| `--no-videos` | | Leave videos where they are |
+| `--use-modification-time` | | Use the modification time when nothing else gives a date (it is often the copy time) |
+| `--undated-folder` | `Undated` | Folder for files without a date |
+| `--apply` | | Carry the plan out |
+| `--copy` | | Copy instead of moving |
+
+The date comes from EXIF `DateTimeOriginal`, then the file name (`IMG_20160209_161249`, `photo_2023-05-12_10-11-12`, `IMG-20190101-WA0001`, 13 digit epoch milliseconds), then a year in one of the three nearest folder names.
+Files already in their place stay. A name taken in the target folder gets ` (2)`, ` (3)`...; a target that already holds the same bytes is reported as "already there" and the source is left alone.
+
+Applying never overwrites a file. Moves within one disk are renames; across disks the file is copied, the copy is compared with the source by BLAKE3 hash, and only then the source is removed.
+Every finished file is appended to `<output_folder>/.photo-organizer/journal-<time>.jsonl`; `organize-undo` replays the latest journal backwards, removes dated folders that became empty and marks the journal as undone.
+
+Example:
+```shell
+czkawka_cli organize -d ~/Pictures/old ~/Downloads -o ~/Pictures/Library
+czkawka_cli organize -d ~/Pictures/old ~/Downloads -o ~/Pictures/Library --apply
+czkawka_cli organize-undo -o ~/Pictures/Library
 ```
 
 ---
