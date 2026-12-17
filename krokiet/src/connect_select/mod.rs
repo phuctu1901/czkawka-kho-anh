@@ -341,6 +341,7 @@ pub(crate) fn set_select_buttons(app: &MainWindow) {
         | ActiveTab::BigFiles
         | ActiveTab::EmptyFiles
         | ActiveTab::TemporaryFiles
+        | ActiveTab::PhotoOrganizer
         | ActiveTab::InvalidSymlinks
         | ActiveTab::BadExtensions
         | ActiveTab::BadNames

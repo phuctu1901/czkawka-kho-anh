@@ -31,6 +31,7 @@ import { PopupActionConfirm } from "popups/popup_action_confirm.slint";
 import { PopupCropVideo } from "popups/popup_crop_video.slint";
 import { PopupReencodeVideo } from "popups/popup_optimize.slint";
 import { PopupCleanExif } from "popups/popup_clean_exif.slint";
+import { PopupOrganizePhotos } from "popups/popup_organize_photos.slint";
 import { PopupCleanCache } from "popups/popup_clean_cache.slint";
 import { PopupOtherApps } from "popups/popup_other_apps.slint";
 import { PopupHelp } from "popups/popup_help.slint";
@@ -90,6 +91,7 @@ export component MainWindow inherits Window {
     in-out property <[SingleMainListModel]> similar_music_model: [];
     in-out property <[SingleMainListModel]> invalid_symlinks_model: [];
     in-out property <[SingleMainListModel]> broken_files_model: [];
+    in-out property <[SingleMainListModel]> photo_organizer_model: [];
     in-out property <[SingleMainListModel]> bad_extensions_model: [];
     in-out property <[SingleMainListModel]> bad_names_model: [];
     in-out property <[SingleMainListModel]> exif_remover_model: [];
@@ -112,6 +114,7 @@ export component MainWindow inherits Window {
                 similar_music_model: root.similar_music_model;
                 invalid_symlinks_model: root.invalid_symlinks_model;
                 broken_files_model: root.broken_files_model;
+                photo_organizer_model: root.photo_organizer_model;
                 bad_extensions_model: root.bad_extensions_model;
                 bad_names_model: root.bad_names_model;
                 exif_remover_model: root.exif_remover_model;
@@ -158,6 +161,7 @@ export component MainWindow inherits Window {
                         similar_music_model <=> root.similar_music_model;
                         invalid_symlinks_model <=> root.invalid_symlinks_model;
                         broken_files_model <=> root.broken_files_model;
+                        photo_organizer_model <=> root.photo_organizer_model;
                         bad_extensions_model <=> root.bad_extensions_model;
                         bad_names_model <=> root.bad_names_model;
                         exif_remover_model <=> root.exif_remover_model;
@@ -220,6 +224,7 @@ export component MainWindow inherits Window {
             similar_music_model <=> root.similar_music_model;
             invalid_symlinks_model <=> root.invalid_symlinks_model;
             broken_files_model <=> root.broken_files_model;
+            photo_organizer_model <=> root.photo_organizer_model;
             bad_extensions_model <=> root.bad_extensions_model;
             bad_names_model <=> root.bad_names_model;
             exif_remover_model <=> root.exif_remover_model;
@@ -468,6 +473,25 @@ export component MainWindow inherits Window {
         }
     }
 
+    organize_photos_popup_window := PopupOrganizePhotos {
+        height: root.height;
+        width: root.width;
+        x: 0.0; y: 0.0;
+    }
+
+    undo_organize_popup_window := PopupActionConfirm {
+        property <string> journal_path;
+        height: root.height;
+        width: root.width;
+        x: 0.0; y: 0.0;
+        title_text: Translations.undo_organize_button_text;
+        confirmation_text: Translations.undo_organize_confirmation_text;
+
+        action_confirmed => {
+            Callabler.undo_organize_photos(self.journal_path);
+        }
+    }
+
     if GuiState.compare_visible: ImageCompareOverlay {
         x: 0;
         y: 0;
@@ -557,6 +581,11 @@ export component MainWindow inherits Window {
             rename_bad_file_name_popup_window.show_popup();
         } else if (request == PopupRequest.Hardlink) {
             hardlink_popup_window.show_popup();
+        } else if (request == PopupRequest.OrganizePhotos) {
+            organize_photos_popup_window.show_popup();
+        } else if (request == PopupRequest.UndoOrganizePhotos) {
+            undo_organize_popup_window.journal_path = data;
+            undo_organize_popup_window.show_popup();
         } else if (request == PopupRequest.Save) {
             save_popup_window.show_popup();
         } else {

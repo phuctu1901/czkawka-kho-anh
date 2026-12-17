@@ -240,6 +240,14 @@ export global Settings {
     // Temporary Files
     in-out property <string> temporary_files_sub_extensions: "#,thumbs.db,.bak,~,.tmp,.temp,.ds_store,.crdownload,.part,.cache,.dmp,.download,.partial";
 
+    // Photo Organizer
+    in-out property <string> photo_organizer_sub_output_folder: "";
+    in-out property <[string]> photo_organizer_sub_layouts: ["Year", "Year/Month", "Year/Month/Day"];
+    in-out property <int> photo_organizer_sub_layout_index: 1;
+    in-out property <bool> photo_organizer_sub_include_videos: true;
+    in-out property <bool> photo_organizer_sub_use_modification_time: false;
+    in-out property <bool> photo_organizer_sub_copy_mode: false;
+
     // Move/Copy popup settings
     in-out property <bool> popup_move_preserve_folder_structure: false;
     in-out property <bool> popup_move_copy_mode: false;
@@ -335,6 +343,10 @@ export global Settings {
     in-out property <[length]> broken_files_column_size: [35px, name_px, path_px, 200px, size_px, mod_px, path_px];
     in-out property <[length]> broken_files_column_weights: [35px, name_px, path_px, 200px, size_px, mod_px, path_px];
     in-out property <[bool]> broken_files_column_locked: [false, false, false, false, true, true, false];
+    in-out property <[string]> photo_organizer_column_name: ["Selection", "File Name", "Path", "Date Taken", "Date Source", "Target", "Size"];
+    in-out property <[length]> photo_organizer_column_size: [35px, name_px, path_px, 80px, mod_px, path_px, size_px];
+    in-out property <[length]> photo_organizer_column_weights: [35px, name_px, path_px, 80px, mod_px, path_px, size_px];
+    in-out property <[bool]> photo_organizer_column_locked: [false, false, false, true, false, false, true];
     in-out property <[string]> bad_extensions_column_name: ["Selection", "File Name", "Path", "Current Extension", "Proper Extension"];
     in-out property <[length]> bad_extensions_column_size: [35px, name_px, path_px, 40px, 200px];
     in-out property <[length]> bad_extensions_column_weights: [35px, name_px, path_px, 40px, 200px];

@@ -99,6 +99,7 @@ pub(crate) fn initialize_selection_struct() {
         ActiveTab::SimilarMusic,
         ActiveTab::InvalidSymlinks,
         ActiveTab::BrokenFiles,
+        ActiveTab::PhotoOrganizer,
         ActiveTab::BadExtensions,
         ActiveTab::BadNames,
         ActiveTab::ExifRemover,

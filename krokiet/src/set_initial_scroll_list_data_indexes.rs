@@ -5,8 +5,8 @@ use crate::{
     common::{
         IntDataVideoOptimizer, StrDataBadExtensions, StrDataBadNames, StrDataBigFiles, StrDataBrokenFiles,
         StrDataDuplicateFiles, StrDataEmptyFiles, StrDataEmptyFolders, StrDataExifRemover, StrDataInvalidSymlinks,
-        StrDataSimilarImages, StrDataSimilarMusic, StrDataSimilarVideos, StrDataTemporaryFiles, StrDataVideoOptimizer,
-        create_model_from_model_vec,
+        StrDataPhotoOrganizer, StrDataSimilarImages, StrDataSimilarMusic, StrDataSimilarVideos, StrDataTemporaryFiles,
+        StrDataVideoOptimizer, create_model_from_model_vec,
     },
 };
 
@@ -117,6 +117,16 @@ pub(crate) fn set_initial_scroll_list_data_indexes(app: &MainWindow) {
         -1,
     ];
     gs.set_broken_files_data_idx(create_model_from_model_vec(&broken_files_data));
+
+    let photo_organizer_data: DataType = [
+        StrDataPhotoOrganizer::Path as i32,
+        StrDataPhotoOrganizer::Name as i32,
+        -1,
+        -1,
+        -1,
+        -1,
+    ];
+    gs.set_photo_organizer_data_idx(create_model_from_model_vec(&photo_organizer_data));
 
     let bad_extensions_data: DataType = [
         StrDataBadExtensions::Path as i32,

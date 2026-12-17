@@ -188,6 +188,17 @@ column_tables!(
         set_broken_files_column_weights
     ),
     (
+        "photo_organizer",
+        [SEL_PX, NAME_PX, PATH_PX, SMALL_PX, MOD_PX, PATH_PX, SIZE_PX],
+        &[3, 6],
+        get_photo_organizer_column_locked,
+        set_photo_organizer_column_locked,
+        get_photo_organizer_column_size,
+        set_photo_organizer_column_size,
+        get_photo_organizer_column_weights,
+        set_photo_organizer_column_weights
+    ),
+    (
         "bad_extensions",
         [SEL_PX, NAME_PX, PATH_PX, 40.0, 200.0],
         &[],

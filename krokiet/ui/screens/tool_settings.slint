@@ -656,6 +656,54 @@ export component ToolSettings inherits ScrollView {
             Rectangle { }
         }
 
+        if GuiState.active_tab == ActiveTab.PhotoOrganizer: VerticalLayout {
+            spacing: 5px;
+            padding: 10px;
+            LabelText { label_text: Translations.subsettings_photo_organizer_output_folder_text; }
+
+            HorizontalLayout {
+                spacing: 5px;
+                LineEdit {
+                    text <=> Settings.photo_organizer_sub_output_folder;
+                    font-size: FontSizes.normal;
+                }
+                Button {
+                    text: Translations.subsettings_photo_organizer_choose_folder_text;
+                    clicked => {
+                        Callabler.choose_photo_organizer_output_folder();
+                    }
+                }
+            }
+
+            HintText {
+                width: root.hint_width;
+                hint_text: Translations.subsettings_photo_organizer_output_folder_hint_text;
+            }
+
+            ComboBoxWrapper {
+                text: Translations.subsettings_photo_organizer_layout_text;
+                model: Settings.photo_organizer_sub_layouts;
+                current_index <=> Settings.photo_organizer_sub_layout_index;
+            }
+
+            CheckBoxWrapper {
+                text: Translations.subsettings_photo_organizer_include_videos_text;
+                checked <=> Settings.photo_organizer_sub_include_videos;
+            }
+
+            CheckBoxWrapper {
+                text: Translations.subsettings_photo_organizer_use_modification_time_text;
+                checked <=> Settings.photo_organizer_sub_use_modification_time;
+            }
+
+            HintText {
+                width: root.hint_width;
+                hint_text: Translations.subsettings_photo_organizer_use_modification_time_hint_text;
+            }
+
+            Rectangle { }
+        }
+
         if GuiState.active_tab == ActiveTab.BadNames: VerticalLayout {
             spacing: 5px;
             padding: 10px;

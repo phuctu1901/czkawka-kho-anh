@@ -27,6 +27,7 @@ use file_actions::{
     connect_hardlink::connect_hardlink,
     connect_move::connect_move,
     connect_optimize_video::connect_optimize_video,
+    connect_organize_photos::connect_organize_photos,
     connect_rename::connect_rename,
     connect_symlink::connect_symlink,
 };
@@ -261,7 +262,8 @@ fn main() {
     connect_optimize_video(&app, progress_sender.clone(), stop_flag.clone());
     connect_clean(&app, progress_sender.clone(), stop_flag.clone());
     connect_hardlink(&app, progress_sender.clone(), stop_flag.clone());
-    connect_symlink(&app, progress_sender, stop_flag);
+    connect_symlink(&app, progress_sender.clone(), stop_flag.clone());
+    connect_organize_photos(&app, progress_sender, stop_flag, Arc::clone(&shared_models));
     connect_save(&app, Arc::clone(&shared_models));
     connect_row_selections(&app);
     connect_sort(&app);
@@ -333,6 +335,7 @@ pub(crate) fn zeroing_all_models(app: &MainWindow) {
     app.set_bad_extensions_model(Rc::new(VecModel::default()).into());
     app.set_bad_names_model(Rc::new(VecModel::default()).into());
     app.set_broken_files_model(Rc::new(VecModel::default()).into());
+    app.set_photo_organizer_model(Rc::new(VecModel::default()).into());
     app.set_similar_videos_model(Rc::new(VecModel::default()).into());
     app.set_invalid_symlinks_model(Rc::new(VecModel::default()).into());
     app.set_temporary_files_model(Rc::new(VecModel::default()).into());

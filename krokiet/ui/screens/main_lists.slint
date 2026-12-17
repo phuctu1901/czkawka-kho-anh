@@ -34,6 +34,7 @@ export component MainList {
     in-out property <[SingleMainListModel]> similar_music_model: [];
     in-out property <[SingleMainListModel]> invalid_symlinks_model: [];
     in-out property <[SingleMainListModel]> broken_files_model: [];
+    in-out property <[SingleMainListModel]> photo_organizer_model: [];
     in-out property <[SingleMainListModel]> bad_extensions_model: [];
     in-out property <[SingleMainListModel]> bad_names_model: [];
     in-out property <[SingleMainListModel]> exif_remover_model: [];
@@ -251,6 +252,27 @@ export component MainList {
         sort_available: !working;
     }
 
+    photo_organizer := SelectableTableView {
+        main_window_width: root.main_window_width;
+        main_window_height: root.main_window_height;
+        visible: GuiState.active_tab == ActiveTab.PhotoOrganizer;
+        min-width: 200px;
+        height: parent.height;
+        columns <=> Settings.photo_organizer_column_name;
+        column_sizes <=> Settings.photo_organizer_column_size;
+        column_weights <=> Settings.photo_organizer_column_weights;
+        column_locked <=> Settings.photo_organizer_column_locked;
+        fill_mode: Settings.fill_column_widths;
+        values <=> photo_organizer_model;
+        parentPathIdx: GuiState.photo_organizer_data_idx[0];
+        fileNameIdx: GuiState.photo_organizer_data_idx[1];
+        previewImageIdx: GuiState.photo_organizer_data_idx[2];
+        topLeftCropIdx: GuiState.photo_organizer_data_idx[3];
+        originalWidthIdx: GuiState.photo_organizer_data_idx[4];
+        originalHeightIdx: GuiState.photo_organizer_data_idx[5];
+        sort_available: !working;
+    }
+
     bad_extensions := SelectableTableView {
         main_window_width: root.main_window_width;
         main_window_height: root.main_window_height;
@@ -366,6 +388,8 @@ export component MainList {
             invalid_symlink.reset_selection();
         } else if (active_tab == ActiveTab.BrokenFiles) {
             broken_files.reset_selection();
+        } else if (active_tab == ActiveTab.PhotoOrganizer) {
+            photo_organizer.reset_selection();
         } else if (active_tab == ActiveTab.ExifRemover) {
             exif_remover.reset_selection();
         } else if (active_tab == ActiveTab.VideoOptimizer) {
@@ -402,6 +426,8 @@ export component MainList {
             invalid_symlink.scan_started();
         } else if (GuiState.active_tab == ActiveTab.BrokenFiles) {
             broken_files.scan_started();
+        } else if (GuiState.active_tab == ActiveTab.PhotoOrganizer) {
+            photo_organizer.scan_started();
         } else if (GuiState.active_tab == ActiveTab.ExifRemover) {
             exif_remover.scan_started();
         } else if (GuiState.active_tab == ActiveTab.VideoOptimizer) {

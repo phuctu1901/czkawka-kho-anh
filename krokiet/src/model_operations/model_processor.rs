@@ -413,38 +413,47 @@ impl ModelProcessor {
 
         weak_app
             .upgrade_in_event_loop(move |app| {
-                let mut new_model_after_removing_useless_items =
-                    self.remove_single_items_in_groups(new_simple_model.to_vec_model());
-                // Selection cache was invalidated, so we need to reset it
-                for e in &mut new_model_after_removing_useless_items {
-                    e.focused_row = false;
-                }
-                let checked_items = new_model_after_removing_useless_items
-                    .iter()
-                    .filter(|e| e.checked)
-                    .count();
-                self.active_tab.set_tool_model(
-                    &app,
-                    ModelRc::new(VecModel::from(new_model_after_removing_useless_items)),
-                );
-
-                app.global::<GuiState>().set_info_text(
-                    Messages::new_from_errors(errors.clone())
-                        .create_messages_text(MessageLimit::NoLimit)
-                        .into(),
-                );
-
-                app.global::<GuiState>().set_preview_visible(false);
-
-                reset_selection(&app, self.active_tab, true);
-                set_number_of_enabled_items(&app, self.active_tab, checked_items as u64);
-                stop_flag.store(false, Ordering::Relaxed);
-                app.invoke_processing_ended(
-                    message_type
-                        .get_summary_message(items_processed, errors_len, items_queued_to_process)
-                        .into(),
-                );
+                let summary = message_type.get_summary_message(items_processed, errors_len, items_queued_to_process);
+                self.apply_processing_results(&app, new_simple_model, errors, &stop_flag, summary);
             })
             .expect("Failed to update app after processing");
+    }
+
+    /// Shows the rows left after processing, the errors and the summary, and ends the processing state.
+    pub(crate) fn apply_processing_results(
+        &self,
+        app: &MainWindow,
+        new_simple_model: Vec<SimplerSingleMainListModel>,
+        errors: Vec<String>,
+        stop_flag: &AtomicBool,
+        summary: String,
+    ) {
+        let mut new_model_after_removing_useless_items =
+            self.remove_single_items_in_groups(new_simple_model.to_vec_model());
+        // Selection cache was invalidated, so we need to reset it
+        for e in &mut new_model_after_removing_useless_items {
+            e.focused_row = false;
+        }
+        let checked_items = new_model_after_removing_useless_items
+            .iter()
+            .filter(|e| e.checked)
+            .count();
+        self.active_tab.set_tool_model(
+            app,
+            ModelRc::new(VecModel::from(new_model_after_removing_useless_items)),
+        );
+
+        app.global::<GuiState>().set_info_text(
+            Messages::new_from_errors(errors)
+                .create_messages_text(MessageLimit::NoLimit)
+                .into(),
+        );
+
+        app.global::<GuiState>().set_preview_visible(false);
+
+        reset_selection(app, self.active_tab, true);
+        set_number_of_enabled_items(app, self.active_tab, checked_items as u64);
+        stop_flag.store(false, Ordering::Relaxed);
+        app.invoke_processing_ended(summary.into());
     }
 }

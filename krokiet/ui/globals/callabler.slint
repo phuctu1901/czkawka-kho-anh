@@ -78,6 +78,9 @@ export global Callabler {
     callback clean_exif_items();
     callback hardlink_items();
     callback softlink_items();
+    callback organize_photos();
+    callback undo_organize_photos(string);
+    callback choose_photo_organizer_output_folder();
 
     // Only Slint
     callback open_config_folder();

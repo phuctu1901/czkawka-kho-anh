@@ -5,8 +5,8 @@ use czkawka_core::{
     tools::{
         bad_extensions::BadExtensions, bad_names::BadNames, big_file::BigFile, broken_files::BrokenFiles,
         disk_usage::DiskUsage, duplicate::DuplicateFinder, empty_files::EmptyFiles, empty_folder::EmptyFolder,
-        exif_remover::ExifRemover, invalid_symlinks::InvalidSymlinks, same_music::SameMusic,
-        similar_images::SimilarImages, similar_videos::SimilarVideos, temporary::Temporary,
+        exif_remover::ExifRemover, invalid_symlinks::InvalidSymlinks, photo_organizer::PhotoOrganizer,
+        same_music::SameMusic, similar_images::SimilarImages, similar_videos::SimilarVideos, temporary::Temporary,
         video_optimizer::VideoOptimizer,
     },
 };
@@ -24,6 +24,7 @@ pub struct SharedModels {
     pub shared_same_music_state: Option<SameMusic>,
     pub shared_same_invalid_symlinks: Option<InvalidSymlinks>,
     pub shared_broken_files_state: Option<BrokenFiles>,
+    pub shared_photo_organizer_state: Option<PhotoOrganizer>,
     pub shared_bad_extensions_state: Option<BadExtensions>,
     pub shared_bad_names_state: Option<BadNames>,
     pub shared_exif_remover_state: Option<ExifRemover>,
@@ -44,6 +45,7 @@ impl SharedModels {
             shared_same_music_state: None,
             shared_same_invalid_symlinks: None,
             shared_broken_files_state: None,
+            shared_photo_organizer_state: None,
             shared_bad_extensions_state: None,
             shared_bad_names_state: None,
             shared_exif_remover_state: None,
@@ -99,6 +101,10 @@ impl SharedModels {
                 .shared_broken_files_state
                 .as_ref()
                 .map(|x| x.save_all_in_one(cd, "results_broken_files")),
+            ActiveTab::PhotoOrganizer => self
+                .shared_photo_organizer_state
+                .as_ref()
+                .map(|x| x.save_all_in_one(cd, "results_photo_organizer")),
             ActiveTab::BadExtensions => self
                 .shared_bad_extensions_state
                 .as_ref()
@@ -176,6 +182,10 @@ impl SharedModels {
                 .map(czkawka_core::common::tool_data::CommonData::get_use_reference_folders),
             ActiveTab::BrokenFiles => self
                 .shared_broken_files_state
+                .as_ref()
+                .map(czkawka_core::common::tool_data::CommonData::get_use_reference_folders),
+            ActiveTab::PhotoOrganizer => self
+                .shared_photo_organizer_state
                 .as_ref()
                 .map(czkawka_core::common::tool_data::CommonData::get_use_reference_folders),
             ActiveTab::BadExtensions => self

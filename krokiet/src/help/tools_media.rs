@@ -159,3 +159,26 @@ pub(super) fn broken_files() -> HelpSection {
         vec![broken_files_overview()],
     )
 }
+
+fn photo_organizer_overview() -> HelpTab {
+    tab(
+        flk!("help_tab_overview"),
+        vec![
+            heading(flk!("help_photo_organizer_overview_h1")),
+            paragraph(flk!("help_photo_organizer_overview_p2")),
+            bullet(flk!("help_photo_organizer_overview_b3")),
+            bullet(flk!("help_photo_organizer_overview_b4")),
+            bullet(flk!("help_photo_organizer_overview_b5")),
+            paragraph(flk!("help_photo_organizer_overview_p6")),
+            paragraph(flk!("help_photo_organizer_overview_p7")),
+        ],
+    )
+}
+
+pub(super) fn photo_organizer() -> HelpSection {
+    tool_section(
+        flk!("tool_photo_organizer"),
+        ActiveTab::PhotoOrganizer,
+        vec![photo_organizer_overview()],
+    )
+}

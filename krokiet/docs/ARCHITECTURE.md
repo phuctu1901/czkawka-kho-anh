@@ -66,6 +66,7 @@ krokiet/
 │   │   ├-- connect_hardlink.rs
 │   │   ├-- connect_symlink.rs
 │   │   ├-- connect_optimize_video.rs
+│   │   ├-- connect_organize_photos.rs # Photo Organizer: Organize (one journaled run) and Undo last organize
 │   │   └-- connect_clean_exif.rs
 │   ├-- model_operations/
 │   │   ├-- mod.rs                    # Slint model ↔ thread-safe model conversion
@@ -73,6 +74,7 @@ krokiet/
 │   └-- settings/
 │       ├-- mod.rs                    # Load/save JSON settings (11 presets)
 │       ├-- model.rs                  # BasicSettings, SettingsCustom structs
+│       ├-- photo_organizer.rs        # Photo Organizer options saved per preset
 │       └-- combo_box.rs              # StringComboBoxItems + regenerate_items()
 └-- ui/
     ├-- main_window.slint             # Root component; imports everything; exports globals
@@ -173,7 +175,7 @@ A click on a row must cost time proportional to the rows that change, never to t
 pub struct SharedModels {
     pub shared_duplication_state:       Option<DuplicateFinder>,
     pub shared_empty_folders_state:     Option<EmptyFolder>,
-    // ... one field per tool (14 total)
+    // ... one field per tool (15 total)
 }
 ```
 
@@ -183,12 +185,19 @@ every callback that needs scan results (preview, compare, save, delete, ...).
 Worker threads lock exclusively to **write** results after a scan finishes.
 UI callbacks lock briefly to **read** results for previews / exports.
 
-`VideoOptimizer` is one of the 14 tools but doesn't fit the scan/select/delete
+`VideoOptimizer` is one of the 15 tools but doesn't fit the scan/select/delete
 shape of the others: it has its own `connect_scan/video_optimizer.rs` entry
 point plus a dedicated `file_actions/connect_optimize_video.rs` action, and
 two popups (`popup_optimize.slint` for transcode options,
 `popup_crop_video.slint` for crop-region preview) instead of reusing the
 generic delete/save popups.
+
+`PhotoOrganizer` scans only plan where each photo goes. Its Organize button
+(`file_actions/connect_organize_photos.rs`, `popup_organize_photos.slint`) hands
+the checked rows to `photo_organizer::apply::organize_files` as one run, so the
+whole run has one journal in the library folder used by the scan; rows whose file
+reached its target are removed. Undo last organize replays the newest journal of
+the library folder set in the tool options. The Move button is hidden on this tab.
 
 ---
 

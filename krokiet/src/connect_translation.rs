@@ -130,6 +130,7 @@ fn translate_items(app: &MainWindow) {
     translation.set_tool_music_duplicates_text(flk!("tool_music_duplicates").into());
     translation.set_tool_invalid_symlinks_text(flk!("tool_invalid_symlinks").into());
     translation.set_tool_broken_files_text(flk!("tool_broken_files").into());
+    translation.set_tool_photo_organizer_text(flk!("tool_photo_organizer").into());
     translation.set_tool_bad_extensions_text(flk!("tool_bad_extensions").into());
     translation.set_tool_exif_remover_text(flk!("tool_exif_remover").into());
     translation.set_tool_video_optimizer_text(flk!("tool_video_optimizer").into());
@@ -629,6 +630,7 @@ fn translate_items(app: &MainWindow) {
         (flk!("tool_music_duplicates").into(), ActiveTab::SimilarMusic),
         (flk!("tool_invalid_symlinks").into(), ActiveTab::InvalidSymlinks),
         (flk!("tool_broken_files").into(), ActiveTab::BrokenFiles),
+        (flk!("tool_photo_organizer").into(), ActiveTab::PhotoOrganizer),
         (flk!("tool_bad_extensions").into(), ActiveTab::BadExtensions),
         (flk!("tool_bad_names").into(), ActiveTab::BadNames),
         (flk!("tool_exif_remover").into(), ActiveTab::ExifRemover),
@@ -734,6 +736,15 @@ fn translate_items(app: &MainWindow) {
         &mod_date,
         &good_copy,
     ]));
+    settings.set_photo_organizer_column_name(fnm(&[
+        &selection,
+        &file_name,
+        &path,
+        &flk!("column_date_taken"),
+        &flk!("column_date_source"),
+        &flk!("column_target"),
+        &size,
+    ]));
     settings.set_bad_extensions_column_name(fnm(&[
         &selection,
         &file_name,
@@ -764,7 +775,35 @@ fn translate_items(app: &MainWindow) {
         &flk!("file_search_column_modified"),
     ]));
 
+    translate_photo_organizer_items(app);
     crate::set_initial_gui_info::apply_combo_box_translations(app);
+}
+
+fn translate_photo_organizer_items(app: &MainWindow) {
+    let translation = app.global::<Translations>();
+    translation
+        .set_subsettings_photo_organizer_output_folder_text(flk!("subsettings_photo_organizer_output_folder").into());
+    translation
+        .set_subsettings_photo_organizer_choose_folder_text(flk!("subsettings_photo_organizer_choose_folder").into());
+    translation.set_subsettings_photo_organizer_output_folder_hint_text(
+        flk!("subsettings_photo_organizer_output_folder_hint").into(),
+    );
+    translation.set_subsettings_photo_organizer_layout_text(flk!("subsettings_photo_organizer_layout").into());
+    translation
+        .set_subsettings_photo_organizer_include_videos_text(flk!("subsettings_photo_organizer_include_videos").into());
+    translation.set_subsettings_photo_organizer_use_modification_time_text(
+        flk!("subsettings_photo_organizer_use_modification_time").into(),
+    );
+    translation.set_subsettings_photo_organizer_use_modification_time_hint_text(
+        flk!("subsettings_photo_organizer_use_modification_time_hint").into(),
+    );
+    translation.set_organize_button_text(flk!("organize_button").into());
+    translation.set_undo_organize_button_text(flk!("undo_organize_button").into());
+    translation.set_organize_text(flk!("organize_title").into());
+    translation.set_organize_copy_checkbox_text(flk!("organize_copy_checkbox").into());
+    translation.set_organize_confirmation_text(flk!("rust_organize_confirmation").into());
+    translation.set_undo_organize_confirmation_text(flk!("rust_undo_organize_confirmation").into());
+    crate::settings::photo_organizer::translate_photo_organizer_layouts(app);
 }
 
 pub(crate) fn translate_select_mode(select_mode: SelectMode) -> SharedString {

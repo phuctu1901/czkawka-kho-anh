@@ -11,6 +11,7 @@ mod empty_folders;
 mod exif_remover;
 mod file_search;
 mod invalid_symlinks;
+mod photo_organizer;
 mod rows;
 mod same_music;
 mod similar_images;
@@ -38,7 +39,7 @@ pub(crate) use crate::connect_scan::{
     },
 };
 use crate::{
-    ActiveTab, DiskUsageState, FileSearchState, MainWindow,
+    ActiveTab, DiskUsageState, FileSearchState, MainWindow, Settings,
     audio_player::AudioPlayer,
     common::{check_if_all_included_dirs_are_referenced, check_if_there_are_any_included_folders},
     connect_row_selection::{checker::set_number_of_enabled_items, reset_selection},
@@ -54,6 +55,7 @@ use crate::{
         exif_remover::scan_exif_remover,
         file_search::scan_file_search,
         invalid_symlinks::scan_invalid_symlinks,
+        photo_organizer::scan_photo_organizer,
         same_music::scan_similar_music,
         similar_images::scan_similar_images,
         similar_videos::scan_similar_videos,
@@ -110,6 +112,17 @@ pub(crate) fn connect_scan_button(
             return;
         }
 
+        if active_tab == ActiveTab::PhotoOrganizer
+            && app
+                .global::<Settings>()
+                .get_photo_organizer_sub_output_folder()
+                .trim()
+                .is_empty()
+        {
+            finish_scan(&app, active_tab, flk!("rust_photo_organizer_no_output_folder").into());
+            return;
+        }
+
         let (progress_sender, progress_receiver) = unbounded();
         let (stop_flag, scan_id) = sessions.register(active_tab);
         start_scan(&app, active_tab, scan_id);
@@ -156,6 +169,7 @@ pub(crate) fn connect_scan_button(
             ActiveTab::BadExtensions => scan_bad_extensions(a, scan_data),
             ActiveTab::BadNames => scan_bad_names(a, scan_data),
             ActiveTab::BrokenFiles => scan_broken_files(a, scan_data),
+            ActiveTab::PhotoOrganizer => scan_photo_organizer(a, scan_data),
             ActiveTab::TemporaryFiles => scan_temporary_files(a, scan_data),
             ActiveTab::ExifRemover => scan_exif_remover(a, scan_data),
             ActiveTab::VideoOptimizer => scan_video_optimizer(a, scan_data),

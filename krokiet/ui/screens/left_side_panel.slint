@@ -121,6 +121,7 @@ export component LeftSidePanel {
             Translations.tool_music_duplicates_text,
             Translations.tool_invalid_symlinks_text,
             Translations.tool_broken_files_text,
+            Translations.tool_photo_organizer_text,
             Translations.tool_bad_extensions_text,
             Translations.tool_exif_remover_text,
             Translations.tool_video_optimizer_text,
@@ -140,6 +141,7 @@ export component LeftSidePanel {
     in property <[SingleMainListModel]> similar_music_model;
     in property <[SingleMainListModel]> invalid_symlinks_model;
     in property <[SingleMainListModel]> broken_files_model;
+    in property <[SingleMainListModel]> photo_organizer_model;
     in property <[SingleMainListModel]> bad_extensions_model;
     in property <[SingleMainListModel]> bad_names_model;
     in property <[SingleMainListModel]> exif_remover_model;
@@ -164,6 +166,7 @@ export component LeftSidePanel {
         if (tab == ActiveTab.SimilarMusic) { return root.similar_music_model.length > 0; }
         if (tab == ActiveTab.InvalidSymlinks) { return root.invalid_symlinks_model.length > 0; }
         if (tab == ActiveTab.BrokenFiles) { return root.broken_files_model.length > 0; }
+        if (tab == ActiveTab.PhotoOrganizer) { return root.photo_organizer_model.length > 0; }
         if (tab == ActiveTab.BadExtensions) { return root.bad_extensions_model.length > 0; }
         if (tab == ActiveTab.BadNames) { return root.bad_names_model.length > 0; }
         if (tab == ActiveTab.ExifRemover) { return root.exif_remover_model.length > 0; }
@@ -184,6 +187,7 @@ export component LeftSidePanel {
         if (tab == ActiveTab.SimilarMusic) { return @image-url("../../icons/krokiet_type_audio.svg"); }
         if (tab == ActiveTab.InvalidSymlinks) { return @image-url("../../icons/krokiet_tool_invalid_symlinks.svg"); }
         if (tab == ActiveTab.BrokenFiles) { return @image-url("../../icons/krokiet_tool_broken_files.svg"); }
+        if (tab == ActiveTab.PhotoOrganizer) { return @image-url("../../icons/krokiet_tool_photo_organizer.svg"); }
         if (tab == ActiveTab.BadExtensions) { return @image-url("../../icons/krokiet_extensions.svg"); }
         if (tab == ActiveTab.ExifRemover) { return @image-url("../../icons/krokiet_tool_exif_remover.svg"); }
         if (tab == ActiveTab.VideoOptimizer) { return @image-url("../../icons/krokiet_tool_video_optimizer.svg"); }

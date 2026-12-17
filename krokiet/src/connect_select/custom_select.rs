@@ -5,11 +5,11 @@ use crate::{
     ActiveTab, ColumnType, CustomSelectColumnModel, SingleMainListModel,
     common::{
         IntDataBigFiles, IntDataBrokenFiles, IntDataDuplicateFiles, IntDataEmptyFiles, IntDataEmptyFolders,
-        IntDataExifRemover, IntDataInvalidSymlinks, IntDataSimilarImages, IntDataSimilarMusic, IntDataSimilarVideos,
-        IntDataTemporaryFiles, IntDataVideoOptimizer, StrDataBadExtensions, StrDataBadNames, StrDataBigFiles,
-        StrDataBrokenFiles, StrDataDuplicateFiles, StrDataEmptyFiles, StrDataEmptyFolders, StrDataExifRemover,
-        StrDataInvalidSymlinks, StrDataSimilarImages, StrDataSimilarMusic, StrDataSimilarVideos, StrDataTemporaryFiles,
-        StrDataVideoOptimizer, connect_i32_into_u64,
+        IntDataExifRemover, IntDataInvalidSymlinks, IntDataPhotoOrganizer, IntDataSimilarImages, IntDataSimilarMusic,
+        IntDataSimilarVideos, IntDataTemporaryFiles, IntDataVideoOptimizer, StrDataBadExtensions, StrDataBadNames,
+        StrDataBigFiles, StrDataBrokenFiles, StrDataDuplicateFiles, StrDataEmptyFiles, StrDataEmptyFolders,
+        StrDataExifRemover, StrDataInvalidSymlinks, StrDataPhotoOrganizer, StrDataSimilarImages, StrDataSimilarMusic,
+        StrDataSimilarVideos, StrDataTemporaryFiles, StrDataVideoOptimizer, connect_i32_into_u64,
     },
     flk,
 };
@@ -178,6 +178,16 @@ pub(super) fn build_custom_select_columns(active_tab: ActiveTab) -> Vec<CustomSe
             col_str!(&destination_path, StrDataInvalidSymlinks::DestinationPath),
             col_str!(&type_of_error, StrDataInvalidSymlinks::TypeOfError),
             col_date!(&mod_date, IntDataInvalidSymlinks::ModificationDatePart1),
+        ],
+        ActiveTab::PhotoOrganizer => vec![
+            col_full_path!(&full_path),
+            col_str!(&file_name, StrDataPhotoOrganizer::Name),
+            col_str!(&path, StrDataPhotoOrganizer::Path),
+            col_str!(flk!("column_date_taken"), StrDataPhotoOrganizer::DateTaken),
+            col_str!(flk!("column_date_source"), StrDataPhotoOrganizer::DateSource),
+            col_str!(flk!("column_target"), StrDataPhotoOrganizer::Target),
+            col_int_pair!(format!("{} [KB]", size), IntDataPhotoOrganizer::SizePart1),
+            col_date!(&mod_date, IntDataPhotoOrganizer::ModificationDatePart1),
         ],
         ActiveTab::BrokenFiles => vec![
             col_full_path!(&full_path),

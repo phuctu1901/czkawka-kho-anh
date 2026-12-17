@@ -3,6 +3,7 @@ pub(crate) mod combo_box;
 pub(crate) mod disk_usage;
 pub(crate) mod file_search;
 pub(crate) mod model;
+pub(crate) mod photo_organizer;
 
 use std::{
     cmp::{max, min},
@@ -45,6 +46,7 @@ use crate::{
             default_video_optimizer_black_pixel_threshold, default_video_optimizer_max_samples,
             default_video_optimizer_min_crop_size,
         },
+        photo_organizer::{collect_photo_organizer_settings, set_photo_organizer_settings_to_gui},
     },
     tools_visibility::{apply_hidden_tools, collect_hidden_tools},
 };
@@ -753,6 +755,7 @@ pub(crate) fn set_settings_to_gui(app: &MainWindow, custom_settings: &SettingsCu
     settings.set_popup_custom_select_save_restore(custom_settings.popup_custom_select_save_restore);
     set_disk_usage_settings_to_gui(app, &custom_settings.disk_usage);
     set_file_search_settings_to_gui(app, &custom_settings.file_search);
+    set_photo_organizer_settings_to_gui(app, &custom_settings.photo_organizer);
 
     // Clear text
     app.global::<GuiState>().set_info_text("".into());
@@ -1073,6 +1076,7 @@ pub(crate) fn collect_settings(app: &MainWindow) -> SettingsCustom {
         popup_custom_select_save_restore: settings.get_popup_custom_select_save_restore(),
         disk_usage: collect_disk_usage_settings(app),
         file_search: collect_file_search_settings(app),
+        photo_organizer: collect_photo_organizer_settings(app),
     }
 }
 

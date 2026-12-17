@@ -32,6 +32,7 @@ pub(crate) fn set_help_content(app: &MainWindow) {
         tools_media::similar_videos(),
         tools_media::music_duplicates(),
         tools_media::broken_files(),
+        tools_media::photo_organizer(),
         tools_other::invalid_symlinks(),
         tools_other::bad_extensions(),
         tools_other::bad_names(),

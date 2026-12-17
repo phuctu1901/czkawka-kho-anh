@@ -7,6 +7,7 @@ use slint::ComponentHandle;
 use crate::{
     ActiveTab, GuiState, MainWindow, PopupRequest, Translations,
     connect_rfd::{hide_file_dialog_overlay, show_file_dialog_overlay},
+    file_actions::connect_organize_photos::{prepare_organize_confirmation, prepare_undo_confirmation},
     flk,
     model_operations::get_checked_info_from_app,
     shared_models::SharedModels,
@@ -219,6 +220,17 @@ pub(crate) fn connect_show_confirmation(app: &MainWindow, shared_models: Arc<Mut
                     .as_str(),
                 );
                 translation.set_rename_confirmation_text(base.into());
+            }
+            PopupRequest::OrganizePhotos => {
+                if !prepare_organize_confirmation(&app) {
+                    return;
+                }
+            }
+            PopupRequest::UndoOrganizePhotos => {
+                let Some(journal) = prepare_undo_confirmation(&app) else {
+                    return;
+                };
+                data = journal.to_string_lossy().to_string();
             }
             PopupRequest::Save => {
                 // There is no confirmation saving

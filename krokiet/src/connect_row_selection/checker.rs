@@ -61,6 +61,10 @@ pub(crate) fn set_number_of_enabled_items(app: &MainWindow, active_tab: ActiveTa
             app.global::<GuiState>().set_selected_results_broken_files(it1);
             app.global::<GuiState>().set_selected_results_broken_files2(it2);
         }
+        ActiveTab::PhotoOrganizer => {
+            app.global::<GuiState>().set_selected_results_photo_organizer(it1);
+            app.global::<GuiState>().set_selected_results_photo_organizer2(it2);
+        }
         ActiveTab::BadExtensions => {
             app.global::<GuiState>().set_selected_results_bad_extensions(it1);
             app.global::<GuiState>().set_selected_results_bad_extensions2(it2);
@@ -130,6 +134,10 @@ pub(crate) fn get_number_of_enabled_items(app: &MainWindow, active_tab: ActiveTa
         ActiveTab::BrokenFiles => (
             app.global::<GuiState>().get_selected_results_broken_files(),
             app.global::<GuiState>().get_selected_results_broken_files2(),
+        ),
+        ActiveTab::PhotoOrganizer => (
+            app.global::<GuiState>().get_selected_results_photo_organizer(),
+            app.global::<GuiState>().get_selected_results_photo_organizer2(),
         ),
         ActiveTab::BadExtensions => (
             app.global::<GuiState>().get_selected_results_bad_extensions(),

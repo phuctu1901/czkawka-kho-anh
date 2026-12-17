@@ -110,6 +110,31 @@ pub enum StrDataTemporaryFiles {
 }
 pub const MAX_STR_DATA_TEMPORARY_FILES: usize = StrDataTemporaryFiles::ModificationDate as usize + 1;
 
+// Photo Organizer
+#[repr(u8)]
+#[derive(Debug, Eq, PartialEq, TryFromPrimitive)]
+pub enum IntDataPhotoOrganizer {
+    ModificationDatePart1,
+    ModificationDatePart2,
+    SizePart1,
+    SizePart2,
+    // 1 when an identical file is already at the target, so the row is not organized
+    AlreadyAtTarget,
+}
+pub const MAX_INT_DATA_PHOTO_ORGANIZER: usize = IntDataPhotoOrganizer::AlreadyAtTarget as usize + 1;
+
+#[repr(u8)]
+#[derive(Debug, Eq, PartialEq, TryFromPrimitive)]
+pub enum StrDataPhotoOrganizer {
+    Name,
+    Path,
+    DateTaken,
+    DateSource,
+    Target,
+    Size,
+}
+pub const MAX_STR_DATA_PHOTO_ORGANIZER: usize = StrDataPhotoOrganizer::Size as usize + 1;
+
 // Similar Images
 #[repr(u8)]
 #[derive(Debug, Eq, PartialEq, TryFromPrimitive)]
@@ -436,6 +461,19 @@ impl ActiveTab {
                     IntDataTemporaryFiles::SizePart2 as i32,
                 ),
             },
+            Self::PhotoOrganizer => match StrDataPhotoOrganizer::try_from(str_idx as u8)
+                .unwrap_or_else(|_| panic!("Invalid str idx {str_idx} for PhotoOrganizer"))
+            {
+                StrDataPhotoOrganizer::Name
+                | StrDataPhotoOrganizer::Path
+                | StrDataPhotoOrganizer::DateTaken
+                | StrDataPhotoOrganizer::DateSource
+                | StrDataPhotoOrganizer::Target => SortIdx::StrIdx(str_idx),
+                StrDataPhotoOrganizer::Size => SortIdx::IntIdxPair(
+                    IntDataPhotoOrganizer::SizePart1 as i32,
+                    IntDataPhotoOrganizer::SizePart2 as i32,
+                ),
+            },
             Self::SimilarVideos => match StrDataSimilarVideos::try_from(str_idx as u8)
                 .unwrap_or_else(|_| panic!("Invalid str idx {str_idx} for SimilarVideos"))
             {
@@ -578,6 +616,7 @@ impl ActiveTab {
             Self::SimilarMusic => StrDataSimilarMusic::Path as usize,
             Self::InvalidSymlinks => StrDataInvalidSymlinks::SymlinkFolder as usize,
             Self::BrokenFiles => StrDataBrokenFiles::Path as usize,
+            Self::PhotoOrganizer => StrDataPhotoOrganizer::Path as usize,
             Self::BadExtensions => StrDataBadExtensions::Path as usize,
             Self::BadNames => StrDataBadNames::Path as usize,
             Self::ExifRemover => StrDataExifRemover::Path as usize,
@@ -598,6 +637,7 @@ impl ActiveTab {
             Self::SimilarMusic => StrDataSimilarMusic::Name as usize,
             Self::InvalidSymlinks => StrDataInvalidSymlinks::SymlinkName as usize,
             Self::BrokenFiles => StrDataBrokenFiles::Name as usize,
+            Self::PhotoOrganizer => StrDataPhotoOrganizer::Name as usize,
             Self::BadExtensions => StrDataBadExtensions::Name as usize,
             Self::BadNames => StrDataBadNames::Name as usize,
             Self::ExifRemover => StrDataExifRemover::Name as usize,
@@ -625,6 +665,7 @@ impl ActiveTab {
             Self::SimilarMusic => IntDataSimilarMusic::ModificationDatePart1 as usize,
             Self::InvalidSymlinks => IntDataInvalidSymlinks::ModificationDatePart1 as usize,
             Self::BrokenFiles => IntDataBrokenFiles::ModificationDatePart1 as usize,
+            Self::PhotoOrganizer => IntDataPhotoOrganizer::ModificationDatePart1 as usize,
             Self::BadExtensions => IntDataBadExtensions::ModificationDatePart1 as usize,
             Self::BadNames => IntDataBadNames::ModificationDatePart1 as usize,
             Self::ExifRemover => IntDataExifRemover::ModificationDatePart1 as usize,
@@ -641,6 +682,7 @@ impl ActiveTab {
             Self::SimilarVideos => IntDataSimilarVideos::SizePart1 as usize,
             Self::SimilarMusic => IntDataSimilarMusic::SizePart1 as usize,
             Self::BrokenFiles => IntDataBrokenFiles::SizePart1 as usize,
+            Self::PhotoOrganizer => IntDataPhotoOrganizer::SizePart1 as usize,
             Self::TemporaryFiles => IntDataTemporaryFiles::SizePart1 as usize,
             Self::BadExtensions => IntDataBadExtensions::SizePart1 as usize,
             Self::BadNames => IntDataBadNames::SizePart1 as usize,
@@ -721,6 +763,7 @@ impl ActiveTab {
             Self::EmptyFolders
             | Self::EmptyFiles
             | Self::BrokenFiles
+            | Self::PhotoOrganizer
             | Self::BigFiles
             | Self::TemporaryFiles
             | Self::InvalidSymlinks
@@ -744,6 +787,7 @@ impl ActiveTab {
             Self::SimilarMusic => app.get_similar_music_model(),
             Self::InvalidSymlinks => app.get_invalid_symlinks_model(),
             Self::BrokenFiles => app.get_broken_files_model(),
+            Self::PhotoOrganizer => app.get_photo_organizer_model(),
             Self::BadExtensions => app.get_bad_extensions_model(),
             Self::BadNames => app.get_bad_names_model(),
             Self::ExifRemover => app.get_exif_remover_model(),
@@ -764,6 +808,7 @@ impl ActiveTab {
             Self::SimilarMusic => app.set_similar_music_model(model),
             Self::InvalidSymlinks => app.set_invalid_symlinks_model(model),
             Self::BrokenFiles => app.set_broken_files_model(model),
+            Self::PhotoOrganizer => app.set_photo_organizer_model(model),
             Self::BadExtensions => app.set_bad_extensions_model(model),
             Self::BadNames => app.set_bad_names_model(model),
             Self::ExifRemover => app.set_exif_remover_model(model),
@@ -788,6 +833,7 @@ impl ActiveTab {
             ToolType::TemporaryFiles => Self::TemporaryFiles,
             ToolType::ExifRemover => Self::ExifRemover,
             ToolType::VideoOptimizer => Self::VideoOptimizer,
+            ToolType::PhotoOrganizer => Self::PhotoOrganizer,
             ToolType::DiskUsage | ToolType::FileSearch | ToolType::None => {
                 panic!("CLI tool parsing never produces {tool:?}")
             }
