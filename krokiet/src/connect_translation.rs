@@ -724,7 +724,16 @@ fn translate_items(app: &MainWindow) {
         &destination_path,
         &mod_date,
     ]));
-    settings.set_broken_files_column_name(fnm(&[&selection, &file_name, &path, &type_of_error, &size, &mod_date]));
+    let good_copy = flk!("column_good_copy");
+    settings.set_broken_files_column_name(fnm(&[
+        &selection,
+        &file_name,
+        &path,
+        &type_of_error,
+        &size,
+        &mod_date,
+        &good_copy,
+    ]));
     settings.set_bad_extensions_column_name(fnm(&[
         &selection,
         &file_name,
@@ -780,6 +789,7 @@ pub(crate) fn translate_select_mode(select_mode: SelectMode) -> SharedString {
         SelectMode::SelectAllExceptOldest => flk!("selection_all_except_oldest").into(),
         SelectMode::SelectAllExceptLongestPath => flk!("selection_all_except_longest_path").into(),
         SelectMode::SelectAllExceptShortestPath => flk!("selection_all_except_shortest_path").into(),
+        SelectMode::SelectBrokenWithGoodCopy => flk!("selection_broken_with_good_copy").into(),
         SelectMode::SelectCustom => flk!("selection_custom_select_unselect").into(),
     }
 }

@@ -37,9 +37,10 @@ const BROKEN_CHECK_ONLY: &[&str] = &["pnz"];
 /// Everything that can be decoded and displayed
 pub const IMAGE_EXTENSIONS: &[&str] = concat_extensions!(STILL_IMAGES, HEIC, RAW, ICONS_AND_ANIMATIONS);
 pub const SIMILAR_IMAGES_EXTENSIONS: &[&str] = concat_extensions!(STILL_IMAGES, HEIC, RAW);
-// HEIC and RAW are left out: strict decoding covers only PNG, JPEG, GIF and WebP, so they would give false positives
+// RAW is left out: its decoders tolerate damage differently per camera, so results would be unreliable.
+// HEIC goes through the regular decoder, which rejects cut and damaged HEVC data.
 pub const BROKEN_IMAGE_FILES_EXTENSIONS: &[&str] =
-    concat_extensions!(STILL_IMAGES, ICONS_AND_ANIMATIONS, BROKEN_CHECK_ONLY);
+    concat_extensions!(STILL_IMAGES, HEIC, ICONS_AND_ANIMATIONS, BROKEN_CHECK_ONLY);
 
 #[cfg(test)]
 mod tests {
@@ -73,12 +74,9 @@ mod tests {
     }
 
     #[test]
-    fn broken_files_skips_heic_and_raw() {
-        assert!(
-            HEIC.iter()
-                .chain(RAW)
-                .all(|e| !BROKEN_IMAGE_FILES_EXTENSIONS.contains(e))
-        );
+    fn broken_files_checks_heic_and_skips_raw() {
+        assert!(RAW.iter().all(|e| !BROKEN_IMAGE_FILES_EXTENSIONS.contains(e)));
+        assert!(HEIC.iter().all(|e| BROKEN_IMAGE_FILES_EXTENSIONS.contains(e)));
     }
 
     #[test]

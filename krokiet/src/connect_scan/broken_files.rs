@@ -9,7 +9,10 @@ use czkawka_core::{
     },
     tools::{
         broken_files,
-        broken_files::{BrokenEntry, BrokenFiles, BrokenFilesParameters, CheckedTypes},
+        broken_files::{
+            BrokenEntry, BrokenFiles, BrokenFilesParameters, CheckedTypes,
+            good_copy::{GoodCopy, GoodCopyMatch},
+        },
     },
 };
 use humansize::{BINARY, format_size};
@@ -126,20 +129,42 @@ fn write_broken_files_results(
     reset_selection_at_end(app, ActiveTab::BrokenFiles);
 }
 
+fn describe_good_copy(good_copy: Option<&GoodCopy>) -> String {
+    let Some(good_copy) = good_copy else {
+        return String::new();
+    };
+    let matched_by = match good_copy.matched_by {
+        GoodCopyMatch::NameAndSize => flk!("good_copy_match_name_and_size"),
+        GoodCopyMatch::Name => flk!("good_copy_match_name"),
+        GoodCopyMatch::Size => flk!("good_copy_match_size"),
+    };
+    format!("{} ({matched_by})", good_copy.path.to_string_lossy())
+}
+
 fn prepare_data_model_broken_files(fe: BrokenEntry) -> RowContent {
     let modification_split = split_u64_into_i32s(fe.get_modified_date());
     let (directory, file) = split_path(&fe.path);
+    let reliable_good_copy = fe
+        .good_copy
+        .as_ref()
+        .is_some_and(|good_copy| good_copy.matched_by.is_reliable());
     let data_model_str_arr: [SharedString; MAX_STR_DATA_BROKEN_FILES] = [
         file.into(),
         directory.into(),
         fe.get_error_string().into(),
         format_size(fe.size, BINARY).into(),
         get_dt_timestamp_string(fe.modified_date).into(),
+        describe_good_copy(fe.good_copy.as_ref()).into(),
     ];
     let data_model_str = data_model_str_arr.to_vec();
     let size_split = split_u64_into_i32s(fe.size);
-    let data_model_int_arr: [i32; MAX_INT_DATA_BROKEN_FILES] =
-        [modification_split.0, modification_split.1, size_split.0, size_split.1];
+    let data_model_int_arr: [i32; MAX_INT_DATA_BROKEN_FILES] = [
+        modification_split.0,
+        modification_split.1,
+        size_split.0,
+        size_split.1,
+        i32::from(reliable_good_copy),
+    ];
     let data_model_int = data_model_int_arr.to_vec();
     (data_model_str, data_model_int)
 }

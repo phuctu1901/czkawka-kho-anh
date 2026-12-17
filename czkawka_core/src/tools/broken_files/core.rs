@@ -38,7 +38,7 @@ use crate::{
     },
     helpers::audio_checker,
     tools::broken_files::{
-        BrokenEntry, BrokenFiles, BrokenFilesParameters, CheckedTypes, CheckedTypesSingle, Info, TypeOfFile,
+        BrokenEntry, BrokenFiles, BrokenFilesParameters, CheckedTypes, CheckedTypesSingle, Info, TypeOfFile, good_copy,
     },
 };
 
@@ -637,6 +637,10 @@ impl BrokenFiles {
         vec_file_entry.extend(records_already_cached.into_values());
 
         self.save_to_cache(&vec_file_entry, loaded_hash_map);
+
+        if checked_types.contains(CheckedTypes::IMAGE) {
+            good_copy::assign_good_copies(&mut vec_file_entry);
+        }
 
         self.broken_files = vec_file_entry
             .into_iter()

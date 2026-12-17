@@ -226,8 +226,9 @@ pub enum IntDataBrokenFiles {
     ModificationDatePart2,
     SizePart1,
     SizePart2,
+    GoodCopyReliable,
 }
-pub const MAX_INT_DATA_BROKEN_FILES: usize = IntDataBrokenFiles::SizePart2 as usize + 1;
+pub const MAX_INT_DATA_BROKEN_FILES: usize = IntDataBrokenFiles::GoodCopyReliable as usize + 1;
 
 #[repr(u8)]
 #[derive(Debug, Eq, PartialEq, TryFromPrimitive)]
@@ -237,8 +238,9 @@ pub enum StrDataBrokenFiles {
     TypeOfError,
     Size,
     ModificationDate,
+    GoodCopy,
 }
-pub const MAX_STR_DATA_BROKEN_FILES: usize = StrDataBrokenFiles::ModificationDate as usize + 1;
+pub const MAX_STR_DATA_BROKEN_FILES: usize = StrDataBrokenFiles::GoodCopy as usize + 1;
 // Bad Extensions
 #[repr(u8)]
 #[derive(Debug, Eq, PartialEq, TryFromPrimitive)]
@@ -492,9 +494,10 @@ impl ActiveTab {
             Self::BrokenFiles => match StrDataBrokenFiles::try_from(str_idx as u8)
                 .unwrap_or_else(|_| panic!("Invalid str idx {str_idx} for BrokenFiles"))
             {
-                StrDataBrokenFiles::Name | StrDataBrokenFiles::Path | StrDataBrokenFiles::TypeOfError => {
-                    SortIdx::StrIdx(str_idx)
-                }
+                StrDataBrokenFiles::Name
+                | StrDataBrokenFiles::Path
+                | StrDataBrokenFiles::TypeOfError
+                | StrDataBrokenFiles::GoodCopy => SortIdx::StrIdx(str_idx),
                 StrDataBrokenFiles::ModificationDate => SortIdx::IntIdxPair(
                     IntDataBrokenFiles::ModificationDatePart1 as i32,
                     IntDataBrokenFiles::ModificationDatePart2 as i32,

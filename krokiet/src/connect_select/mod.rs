@@ -12,7 +12,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use crate::{
     ActiveTab, Callabler, CustomSelectColumnModel, GuiState, MainWindow, SelectItemsCustomColumnsRequest, SelectMode,
     SelectModel, Settings, SingleMainListModel, UpdateCustomSelectColumnRequest,
-    common::{connect_i32_into_u64, create_model_from_model_vec},
+    common::{IntDataBrokenFiles, connect_i32_into_u64, create_model_from_model_vec},
     connect_row_selection::checker::change_number_of_enabled_items,
     connect_translation::translate_select_mode,
     settings::{
@@ -90,6 +90,7 @@ pub(crate) fn connect_select(app: &MainWindow, shared_models: &Arc<Mutex<SharedM
             SelectMode::SelectAllExceptShortestPath => {
                 select_all_except_by_property(&current_model, active_tab, Property::PathLength, false)
             }
+            SelectMode::SelectBrokenWithGoodCopy => select_broken_with_good_copy(&current_model),
 
             SelectMode::SelectCustom => return,
         };
@@ -335,12 +336,12 @@ pub(crate) fn set_select_buttons(app: &MainWindow) {
                 settings.get_select_show_except_longest_path(),
             ),
         ],
+        ActiveTab::BrokenFiles => vec![(SelectMode::SelectBrokenWithGoodCopy, true)],
         ActiveTab::EmptyFolders
         | ActiveTab::BigFiles
         | ActiveTab::EmptyFiles
         | ActiveTab::TemporaryFiles
         | ActiveTab::InvalidSymlinks
-        | ActiveTab::BrokenFiles
         | ActiveTab::BadExtensions
         | ActiveTab::BadNames
         | ActiveTab::ExifRemover
@@ -526,6 +527,21 @@ fn select_all(model: &ModelRc<SingleMainListModel>) -> SelectionResult {
                 checked_items += 1;
             }
             x.checked = true;
+        }
+    }
+    (checked_items, 0, ModelRc::new(VecModel::from(old_data)))
+}
+
+/// Selects broken files whose picture was found intact elsewhere by name, so removing them loses nothing.
+fn select_broken_with_good_copy(model: &ModelRc<SingleMainListModel>) -> SelectionResult {
+    let reliable_idx = IntDataBrokenFiles::GoodCopyReliable as usize;
+    let mut checked_items = 0;
+    let mut old_data = model.iter().collect::<Vec<_>>();
+    for row in old_data.iter_mut().filter(|row| !row.header_row) {
+        let reliable = row.val_int.row_data(reliable_idx) == Some(1);
+        if reliable && !row.checked {
+            checked_items += 1;
+            row.checked = true;
         }
     }
     (checked_items, 0, ModelRc::new(VecModel::from(old_data)))

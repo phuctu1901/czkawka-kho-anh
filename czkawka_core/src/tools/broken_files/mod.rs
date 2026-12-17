@@ -1,6 +1,7 @@
 use bitflags::bitflags;
 
 pub mod core;
+pub mod good_copy;
 #[cfg(test)]
 mod tests;
 pub mod traits;
@@ -13,7 +14,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::common::{model::FileEntry, tool_data::CommonToolData, traits::ResultEntry};
+use crate::{
+    common::{model::FileEntry, tool_data::CommonToolData, traits::ResultEntry},
+    tools::broken_files::good_copy::GoodCopy,
+};
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Debug)]
 pub enum CheckedTypesSingle {
@@ -33,6 +37,9 @@ pub struct BrokenEntry {
     pub modified_date: u64,
     pub size: u64,
     pub errors: BTreeMap<CheckedTypesSingle, Option<String>>,
+    /// Readable image that very likely holds the same picture, set only for broken images.
+    #[serde(default)]
+    pub good_copy: Option<GoodCopy>,
 }
 
 impl BrokenEntry {
@@ -68,6 +75,7 @@ impl FileEntry {
             path: self.path,
             modified_date: self.modified_date,
             errors: BTreeMap::new(),
+            good_copy: None,
         }
     }
 }

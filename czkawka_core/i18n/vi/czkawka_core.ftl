@@ -6,14 +6,17 @@ core_similarity_medium = Trung bình
 core_similarity_small = Nhỏ
 core_similarity_very_small = Rất nhỏ
 core_similarity_minimal = Tối thiểu
+
 core_cannot_open_dir = Không thể mở thư mục { $dir }, lý do: { $reason }
 core_cannot_read_entry_dir = Không thể đọc mục trong thư mục { $dir }, lý do: { $reason }
 core_cannot_read_metadata_dir = Không thể đọc thông tin chi tiết trong thư mục { $dir }, lý do: { $reason }
 core_cannot_read_metadata_file = Không thể đọc thông tin chi tiết của tệp { $file }, lý do: { $reason }
+core_skipping_non_utf8_path = Bỏ qua tệp có đường dẫn không phải UTF-8 hợp lệ: {$path}
 core_file_modified_before_epoch = Tệp { $name } dường như đã được sửa đổi trước thời điểm Unix Epoch
 core_folder_modified_before_epoch = Thư mục { $name } dường như đã được sửa đổi trước thời điểm Unix Epoch
 core_file_no_modification_date = Không thể lấy ngày sửa đổi của tệp { $name }, lý do: { $reason }
 core_folder_no_modification_date = Không thể lấy ngày sửa đổi của thư mục { $name }, lý do: { $reason }
+
 core_cannot_start_scan_no_included_paths = Không thể bắt đầu quá trình quét, vì không có đường dẫn nào được bao gồm
 core_skip_exist_check_all_included_paths_nonexistent = Không thể bắt đầu quá trình quét, vì tất cả các đường dẫn được bao gồm đều không tồn tại
 core_missing_no_chosen_included_path = Không có đường dẫn hợp lệ nào được chọn (các đường dẫn bị loại trừ có thể đã loại trừ tất cả các đường dẫn được chọn)
@@ -23,20 +26,28 @@ core_must_be_directory_or_file = Đường dẫn được cung cấp phải tr�
 core_excluded_paths_pointless_slash = Việc loại trừ "/" là vô ích, vì điều đó có nghĩa là không có tệp nào sẽ được quét
 core_paths_unable_to_get_device_id = Không thể lấy ID thiết bị từ thư mục { $path }
 core_excluded_items_wildcard_required = Cảnh báo về các mục bị loại trừ: Biểu thức cần có ký tự đại diện * (wildcard), bỏ qua { $expression }
+
 core_needs_allowed_extensions_limited_by_tool = Không thể bắt đầu quá trình quét nếu tất cả các phần mở rộng có sẵn trong công cụ này ({ $extensions }) đều bị loại trừ khỏi quá trình quét
 core_needs_allowed_extensions = Không thể bắt đầu quá trình quét nếu tất cả các phần mở rộng đều bị loại trừ khỏi quá trình quét
 core_needs_to_set_at_least_one_broken_option = Không thể bắt đầu quá trình quét nếu không có tùy chọn tệp hỏng nào được chọn để quét
-core_needs_to_set_at_least_one_bad_name_option = Không thể bắt đầu quá trình quét nếu không có tùy chọn "tên xấu" được chọn để quét
+core_needs_to_set_at_least_one_bad_name_option = Không thể bắt đầu quét khi chưa chọn tùy chọn kiểm tra tên tệp nào
+
 core_ffmpeg_not_found = Không tìm thấy phiên bản FFmpeg hoặc FFprobe được cài đặt đúng cách. Đây là các chương trình bên ngoài và cần được cài đặt thủ công.
 core_ffmpeg_not_found_windows = Đảm bảo rằng các tệp ffmpeg.exe và ffprobe.exe có mặt trong biến môi trường PATH hoặc được đặt trực tiếp trong cùng thư mục với tệp thực thi của ứng dụng
+core_ffmpeg_missing_programs = Thiếu chương trình: { $programs }
+
 core_invalid_symlink_infinite_recursion = Đệ quy vô hạn
 core_invalid_symlink_non_existent_destination = Tệp đích không tồn tại
+
 core_messages_limit_reached_characters = Số lượng thông báo đã vượt quá giới hạn đã đặt ({ $current }/{ $limit } ký tự), nên đầu ra đã bị cắt bớt. Để xem toàn bộ đầu ra, hãy tắt tùy chọn giới hạn trong cài đặt.
 core_messages_limit_reached_lines = Số lượng thông báo đã vượt quá giới hạn đã đặt ({ $current }/{ $limit } dòng), nên đầu ra đã bị cắt bớt. Để xem toàn bộ đầu ra, hãy tắt tùy chọn giới hạn trong cài đặt.
-core_error_moving_to_trash = Lỗi khi di chuyển "{ $file }" vào thùng rác: { $error }
+
+core_error_moving_to_trash = Lỗi khi di chuyển "{ $file }" vào Thùng rác: { $error }
 core_error_removing = Lỗi khi xóa "{ $file }": { $error }
 core_hardlink_unsupported_filesystem = Hệ thống tệp tại "{ $path }" không hỗ trợ liên kết cứng ({ $reason })
+
 core_no_similarity_method_selected = Không thể tìm thấy các tệp nhạc tương tự nếu chưa chọn phương pháp so sánh
+
 core_failed_to_spawn_command = Không thể khởi động lệnh: { $reason }
 core_failed_to_check_process_status = Không thể kiểm tra trạng thái tiến trình: { $reason }
 core_failed_to_wait_for_process = Không thể chờ đợi tiến trình hoàn tất: { $reason }
@@ -51,8 +62,8 @@ core_failed_get_frame_from_file = Không thể lấy khung hình từ "{ $file }
 core_invalid_crop_rectangle = Khu vực cắt không hợp lệ: trái={ $left }, trên={ $top }, phải={ $right }, dưới={ $bottom }
 core_failed_to_crop_video_file = Không thể cắt đoạn video "{ $file }": { $reason }
 core_cropped_video_not_created = Không thể tạo tệp video đã cắt: { $temp }
-core_unable_check_hash_of_file = Không thể kiểm tra giá trị hash của tệp "{ $file }", lý do: { $reason }
-core_error_checking_hash_of_file = Đã xảy ra lỗi khi kiểm tra giá trị hash của tệp "{ $file }", nguyên nhân: { $reason }
+core_unable_check_hash_of_file = Không thể kiểm tra mã băm của tệp "{ $file }", lý do: { $reason }
+core_error_checking_hash_of_file = Lỗi khi kiểm tra mã băm của tệp "{ $file }", lý do: { $reason }
 core_image_zero_dimensions = Hình ảnh có chiều rộng hoặc chiều cao bằng không tại đường dẫn "{ $path }"
 core_image_open_failed = Không thể mở tệp ảnh "{ $path }": { $reason }
 core_not_directory_remove = Đang cố gắng xóa thư mục "{ $path }" nhưng đây không phải là một thư mục
@@ -69,7 +80,6 @@ core_invalid_video_optimizer_mode = Chế độ tối ưu hóa video không hợ
 core_folder_does_not_exist = Thư mục không tồn tại: { $folder }
 core_path_not_directory = Đường dẫn không phải là một thư mục: { $folder }
 core_test_error_for_folder = Kiểm tra lỗi cho thư mục: { $folder }
-core_unknown_exif_tag_group = Nhóm thẻ EXIF không xác định: { $tag }
 core_error_comparing_fingerprints = Lỗi khi so sánh dấu vân tay: { $reason }
 core_failed_to_generate_thumbnail_frames_different_dimensions = Không thể tạo ảnh thu nhỏ cho "{ $file }": các khung hình được trích xuất có kích thước khác nhau
 core_failed_to_generate_thumbnail = Không thể tạo ảnh thu nhỏ cho "{ $file }": { $reason }
@@ -87,21 +97,21 @@ core_failed_to_load_data_from_json_cache = Không thể tải dữ liệu từ t
 core_failed_to_replace_with_optimized = Không thể thay thế tệp "{ $file }" bằng phiên bản tối ưu hóa: { $reason }
 core_failed_to_write_data_to_cache = Không thể ghi dữ liệu vào tệp bộ nhớ đệm "{ $file }", lý do: { $reason }
 core_properly_saved_cache_entries = Đã lưu thành công { $count } mục vào bộ nhớ đệm.
-core_properly_loaded_cache_entries = Đã tải thành công { $count } mục vào bộ nhớ đệm.
+core_properly_loaded_cache_entries = Đã tải thành công { $count } mục từ bộ nhớ đệm.
 core_video_processing_stopped_by_user = Quá trình xử lý video đã bị người dùng dừng lại
 core_thumbnail_generation_stopped_by_user = Quá trình tạo ảnh thu nhỏ đã bị người dùng hủy
 core_failed_to_optimize_video = Không thể tối ưu hóa video "{ $file }": { $reason }
 core_failed_to_crop_video = Không thể cắt video "{ $file }": { $reason }
 core_failed_to_get_metadata_of_optimized_file = Không thể lấy thông tin chi tiết của tệp đã được tối ưu hóa "{ $file }": { $reason }
 core_cannot_create_config_folder = Không thể tạo thư mục cấu hình "{ $folder }", lý do: { $reason }
-core_cannot_create_cache_folder = Không thể tạo thư mục cache "{ $folder }", lý do: { $reason }
+core_cannot_create_cache_folder = Không thể tạo thư mục bộ nhớ đệm "{ $folder }", lý do: { $reason }
 core_cannot_create_or_open_cache_file = Không thể tạo hoặc mở tệp bộ nhớ đệm "{ $file }", lý do: { $reason }
-core_cannot_set_config_cache_path = Không thể thiết lập đường dẫn cấu hình/cache - cấu hình và cache sẽ không được sử dụng.
+core_cannot_set_config_cache_path = Không thể thiết lập đường dẫn cấu hình/bộ nhớ đệm - cấu hình và bộ nhớ đệm sẽ không được sử dụng.
 core_invalid_extension_contains_space = { $extension } không phải là một phần mở rộng hợp lệ vì nó chứa khoảng trắng ở bên trong
 core_invalid_extension_contains_dot = { $extension } không phải là một phần mở rộng hợp lệ vì nó chứa dấu chấm bên trong
 core_ffmpeg_unknown_encoder = Không thể mã hóa { $file } bằng bộ mã hóa { $encoder }. Phiên bản FFmpeg hiện tại không hỗ trợ bộ mã hóa này. Vui lòng sử dụng một phiên bản FFmpeg khác có hỗ trợ codec cần thiết, hoặc chọn một bộ mã hóa khác.
 core_ffmpeg_error = Lỗi FFmpeg khi xử lý { $file }, mã lỗi { $code }, lý do: { $reason }
-core_custom_command_missing_path_placeholder = Lệnh FFmpeg tùy chỉnh phải chứa { "{PATH}" } làm placeholder cho tệp đầu vào
+core_custom_command_missing_path_placeholder = Lệnh FFmpeg tùy chỉnh phải chứa { "{PATH}" } làm vị trí cho tệp đầu vào
 core_custom_command_empty = Lệnh FFmpeg tùy chỉnh không được để trống
 # Scan stage labels
 # Collecting / scanning files (the { $entries_checked } counter grows while the disk is walked)
@@ -111,28 +121,28 @@ stage_scanning_name = Đang quét tên của { $entries_checked } tệp
 stage_scanning_size_name = Đang kiểm tra kích thước và tên của { $entries_checked } tệp
 stage_scanning_size = Đang kiểm tra kích thước của { $entries_checked } tệp
 # Cache load/save (indeterminate, no counters)
-stage_filtering_outdated_cache = Loại bỏ các mục lưu trữ (cache) đã quá hạn
-stage_loading_prehash_cache = Đang tải bộ nhớ đệm trước khi tính toán hash
-stage_saving_prehash_cache = Lưu bộ nhớ đệm trước khi tính toán hash
-stage_loading_hash_cache = Đang tải bộ nhớ đệm hash
-stage_saving_hash_cache = Đang lưu bộ nhớ đệm hash
-stage_loading_tags_cache = Đang tải bộ nhớ đệm các thẻ
-stage_saving_tags_cache = Lưu bộ nhớ đệm của các thẻ
+stage_filtering_outdated_cache = Đang loại bỏ các mục bộ nhớ đệm đã lỗi thời
+stage_loading_prehash_cache = Đang tải bộ nhớ đệm mã băm sơ bộ
+stage_saving_prehash_cache = Đang lưu bộ nhớ đệm mã băm sơ bộ
+stage_loading_hash_cache = Đang tải bộ nhớ đệm mã băm
+stage_saving_hash_cache = Đang lưu bộ nhớ đệm mã băm
+stage_loading_tags_cache = Đang tải bộ nhớ đệm thẻ
+stage_saving_tags_cache = Đang lưu bộ nhớ đệm thẻ
 stage_loading_fingerprints_cache = Đang tải bộ nhớ đệm dấu vân tay
 stage_saving_fingerprints_cache = Đang lưu bộ nhớ đệm dấu vân tay
 stage_loading_exif_cache = Đang tải bộ nhớ đệm EXIF
-stage_saving_exif_cache = Lưu bộ nhớ đệm EXIF
+stage_saving_exif_cache = Đang lưu bộ nhớ đệm EXIF
 # Per-tool work stages - items_stats holds "checked/total", size_stats holds the byte sizes
 stage_hiding_links = Ẩn các liên kết cứng { $items_stats }
-stage_analyzed_partial_hash = Đã phân tích phần hash của { $items_stats } tệp ({ $size_stats })
-stage_analyzed_full_hash = Đã phân tích toàn bộ mã hash của { $items_stats } tệp ({ $size_stats })
+stage_analyzed_partial_hash = Đã tính mã băm một phần của { $items_stats } tệp ({ $size_stats })
+stage_analyzed_full_hash = Đã tính mã băm toàn bộ của { $items_stats } tệp ({ $size_stats })
 stage_checked_tags = Đã kiểm tra các thẻ của { $items_stats }
 stage_compared_tags = So sánh các thẻ của { $items_stats }
 stage_checked_content = Đã kiểm tra nội dung của { $items_stats } ({ $size_stats })
 stage_compared_content = So sánh nội dung của { $items_stats }
-stage_hashed_images = Đã băm { $items_stats } ảnh (dung lượng: { $size_stats })
-stage_compared_image_hashes = So sánh các giá trị băm hình ảnh của { $items_stats }
-stage_hashed_videos = Đã băm { $items_stats } video
+stage_hashed_images = Đã tính mã băm { $items_stats } ảnh ({ $size_stats })
+stage_compared_image_hashes = Đã so sánh mã băm ảnh { $items_stats }
+stage_hashed_videos = Đã tính mã băm { $items_stats } video
 stage_created_thumbnails = Đã tạo ảnh thu nhỏ cho { $items_stats } video
 stage_checked_videos = Đã kiểm tra { $items_stats } video ({ $size_stats })
 stage_extracted_exif_tags = Đã trích xuất các thẻ EXIF từ { $items_stats } tệp ({ $size_stats })

@@ -131,11 +131,34 @@ pub fn load_image_from_path(path: &str, opts: Option<ImgResizeOptions>) -> Resul
         })
 }
 
-/// Fails on everything the decoders normally tolerate (cut data, bad checksums, trailing garbage).
+/// Bytes after the JPEG end marker hold extra pictures (MPF gain maps and depth maps from phones),
+/// padding or vendor trailers (motion photos); the picture itself is complete and shows correctly.
+const JPEG_TRAILING_DATA_ERROR: &str = "data after EOI";
+
+/// Length of the first JPEG picture, up to and including its end marker.
+/// Entropy-coded data escapes every 0xFF byte, so the first end marker after the first scan header ends the picture.
+fn first_jpeg_picture_len(bytes: &[u8]) -> Option<usize> {
+    const START_OF_SCAN: [u8; 2] = [0xFF, 0xDA];
+    const END_OF_IMAGE: [u8; 2] = [0xFF, 0xD9];
+    let scan = bytes.windows(2).position(|pair| pair == START_OF_SCAN)?;
+    let end = bytes.get(scan..)?.windows(2).position(|pair| pair == END_OF_IMAGE)?;
+    Some(scan + end + END_OF_IMAGE.len())
+}
+
+/// Fails on everything the decoders normally tolerate (cut data, bad checksums, garbage inside the image).
+/// Data appended after a complete JPEG is accepted when the picture before it passes the same strict check.
 pub fn check_image_decodes_strictly(path: &str) -> Result<(), String> {
     panic::catch_unwind(|| {
         let bytes = read_image_file(path)?;
-        let image = decode_bytes(&bytes, Path::new(path), true)?;
+        let image = match decode_bytes(&bytes, Path::new(path), true) {
+            Ok(image) => image,
+            Err(strict_error) if strict_error.contains(JPEG_TRAILING_DATA_ERROR) => {
+                let picture_len = first_jpeg_picture_len(&bytes).ok_or(strict_error)?;
+                let picture = bytes.get(..picture_len).unwrap_or(&bytes);
+                decode_bytes(picture, Path::new(path), true)?
+            }
+            Err(strict_error) => return Err(strict_error),
+        };
         if image.width() == 0 || image.height() == 0 {
             return Err("Image has zero width or height".to_string());
         }
@@ -179,6 +202,7 @@ mod tests {
 
     const TEST_NORMAL_IMAGE: &str = "test_resources/images/normal.jpg";
     const TEST_ROTATED_IMAGE: &str = "test_resources/images/rotated.jpg";
+    const TEST_HEIC_IMAGE: &str = "test_resources/heic/small.heic";
 
     #[test]
     fn test_image_loading_and_exif_rotation() {
@@ -230,6 +254,48 @@ mod tests {
         bytes.truncate(bytes.len() / 2);
         let dir = tempfile::TempDir::new().unwrap();
         let truncated = dir.path().join("truncated.jpg");
+        std::fs::write(&truncated, bytes).unwrap();
+        check_image_decodes_strictly(&truncated.to_string_lossy()).unwrap_err();
+    }
+
+    #[test]
+    fn test_strict_check_accepts_data_appended_after_complete_jpeg() {
+        let original = std::fs::read(TEST_NORMAL_IMAGE).unwrap();
+        let dir = tempfile::TempDir::new().unwrap();
+        for (name, trailer) in [
+            ("second_picture.jpg", original.clone()),
+            ("padding_then_picture.jpg", [vec![0xFF; 7], original.clone()].concat()),
+            ("vendor_trailer.jpg", b"\0\0\x90\0SEFT motion photo".to_vec()),
+        ] {
+            let path = dir.path().join(name);
+            std::fs::write(&path, [original.as_slice(), &trailer].concat()).unwrap();
+            check_image_decodes_strictly(&path.to_string_lossy()).unwrap();
+        }
+    }
+
+    #[test]
+    fn test_strict_check_still_rejects_damaged_picture_followed_by_data() {
+        let original = std::fs::read(TEST_NORMAL_IMAGE).unwrap();
+        let mut bytes = original.clone();
+        // Overwrites the first marker segments, like a file scrambled by a broken sync client
+        for byte in bytes.iter_mut().skip(2).take(10) {
+            *byte = 0x11;
+        }
+        bytes.extend_from_slice(&original);
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("cut_with_trailer.jpg");
+        std::fs::write(&path, bytes).unwrap();
+        check_image_decodes_strictly(&path.to_string_lossy()).unwrap_err();
+    }
+
+    #[test]
+    fn test_strict_check_handles_heic() {
+        check_image_decodes_strictly(TEST_HEIC_IMAGE).unwrap();
+
+        let mut bytes = std::fs::read(TEST_HEIC_IMAGE).unwrap();
+        bytes.truncate(bytes.len() * 6 / 10);
+        let dir = tempfile::TempDir::new().unwrap();
+        let truncated = dir.path().join("truncated.heic");
         std::fs::write(&truncated, bytes).unwrap();
         check_image_decodes_strictly(&truncated.to_string_lossy()).unwrap_err();
     }

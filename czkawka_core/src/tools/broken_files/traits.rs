@@ -136,6 +136,14 @@ impl PrintResults for BrokenFiles {
                     file_entry.path.to_string_lossy(),
                     file_entry.get_error_string()
                 )?;
+                if let Some(good_copy) = &file_entry.good_copy {
+                    writeln!(
+                        writer,
+                        "    good copy ({:?}): \"{}\"",
+                        good_copy.matched_by,
+                        good_copy.path.to_string_lossy()
+                    )?;
+                }
             }
         }
 

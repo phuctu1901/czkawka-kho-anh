@@ -1,20 +1,48 @@
 # Cedinia - English (fallback)
 
 # App / top bar titles
-tool_duplicate_files = Các bản sao
+tool_duplicate_files = Tệp trùng lặp
 tool_empty_folders = Thư mục trống
-tool_similar_images = Hình ảnh tương tự
-tool_empty_files = Các tệp trống
-tool_temporary_files = Các tệp tạm
-tool_big_files = Các tệp lớn nhất
-tool_broken_files = Tệp tin bị lỗi
+tool_similar_images = Ảnh tương tự
+tool_empty_files = Tệp trống
+tool_temporary_files = Tệp tạm
+tool_big_files = Tệp lớn nhất
+tool_broken_files = Tệp hỏng
 tool_bad_extensions = Phần mở rộng không hợp lệ
-tool_same_music = Bản sao nhạc
-tool_bad_names = Tên xấu
+tool_same_music = Nhạc trùng lặp
+tool_bad_names = Tên tệp không hợp lệ
 tool_exif_remover = Dữ liệu EXIF
-tool_similar_videos = Các video tương tự (âm thanh)
+tool_similar_videos = Video tương tự (âm thanh)
+tool_disk_usage = Dung lượng đĩa
+home_disk_usage_description = Xem thư mục và tệp nào chiếm nhiều dung lượng nhất
+disk_usage_all = Tất cả
+disk_usage_others = Mục khác ({ $count })
+disk_usage_summary = { $size } trong { $files } tệp
+disk_usage_confirm_delete = Xóa "{ $name }"? Thư mục sẽ bị xóa cùng toàn bộ nội dung bên trong.
+disk_usage_deleted = Đã xóa "{ $name }"
+disk_usage_delete_failed = Không thể xóa "{ $name }": { $error }
+tool_file_search = Tìm tệp
+home_file_search_description = Duyệt, lọc và xóa mọi tệp trên thiết bị
+file_search_filter_placeholder = Lọc tệp và thư mục
+file_search_options = Tùy chọn
+file_search_regex = Regex
+file_search_case_sensitive = Phân biệt hoa/thường
+file_search_full_path = Đường dẫn đầy đủ
+file_search_regex_invalid = Biểu thức chính quy không hợp lệ
+file_search_sort_name = Tên
+file_search_sort_size = Kích thước
+file_search_sort_modified = Ngày
+file_search_sort_path = Thư mục
+file_search_status = { $shown } / { $total } mục
+file_search_selected = Đã chọn { $count }, { $size }
+file_search_confirm_delete = Xóa { $files } tệp và { $directories } thư mục ({ $size })? Thư mục sẽ bị xóa cùng toàn bộ nội dung bên trong.
+file_search_deleted = Đã xóa { $count } mục
+file_search_delete_failed = Không thể xóa { $count } mục: { $error }
+settings_disk_usage_header = DUNG LƯỢNG ĐĨA VÀ TÌM TỆP
+settings_disk_usage_accurate_categories = Nhận diện loại tệp theo nội dung
 tool_directories = Thư mục
 tool_settings = Cài đặt
+
 # Home screen tool card descriptions
 home_dup_description = Tìm các tệp có nội dung giống nhau
 home_empty_folders_description = Các thư mục không có nội dung
@@ -28,6 +56,7 @@ home_same_music_description = Các tệp âm thanh tương tự theo thẻ
 home_bad_names_description = Các tệp có chứa các ký tự không hợp lệ trong tên
 home_exif_description = Hình ảnh có siêu dữ liệu EXIF
 home_similar_videos_description = Tìm kiếm các video có âm thanh tương tự
+
 # Results list
 scanning = Đang quét...
 stopping = Đang dừng...
@@ -37,6 +66,7 @@ select_label = Chọn.
 deselect_label = Bỏ chọn.
 list_label = Danh sách
 gallery_label = Ảnh
+
 # Selection popup
 selection_popup_title = Chọn
 select_all = Chọn tất cả
@@ -51,31 +81,38 @@ select_highest_res = Chọn độ phân giải cao nhất
 select_lowest_res = Chọn độ phân giải thấp nhất
 invert_selection = Đảo ngược lựa chọn
 close = Đóng
+
 # Deselection popup
 deselection_popup_title = Bỏ chọn
 deselect_all = Bỏ chọn tất cả
 deselect_except_one = Bỏ chọn tất cả, chỉ giữ lại một
+
 # Confirm popup
 cancel = Hủy bỏ
 delete = Xóa
 rename = Đổi tên
+
 # Delete errors popup
 delete_errors_title = Không thể xóa một số tệp:
 ok = Đồng ý
+
 # Stopping overlay
 stopping_overlay_title = Đang dừng
 stopping_overlay_body =
     Đang hoàn thành quá trình quét hiện tại...
     Vui lòng chờ.
+
 # Permission popup
 permission_title = Truy cập tệp
 permission_body = Để ứng dụng có thể quét các tệp, ứng dụng cần quyền truy cập vào bộ nhớ của thiết bị. Nếu không có quyền này, việc quét sẽ không thể thực hiện được.
 grant = Cấp quyền
 no_permission_scan_warning = Không thể truy cập tệp - vui lòng cấp quyền để quét
+
 # Settings screen tabs
 settings_tab_general = Tổng quan
 settings_tab_tools = Công cụ
 settings_tab_diagnostics = Thông tin
+
 # Settings - General tab
 settings_use_cache = Sử dụng bộ nhớ đệm
 settings_use_cache_desc = Tăng tốc độ quét sau (băm/hình ảnh)
@@ -100,17 +137,18 @@ settings_allowed_extensions = CÁC ĐỊNH DẠNG TỆP ĐƯỢC PHÉP (để tr
 settings_allowed_extensions_placeholder = Ví dụ: jpg, png, mp4
 settings_excluded_extensions = CÁC PHẦN MỞ RỘNG BỊ LOẠI TRỪ
 settings_excluded_extensions_placeholder = Ví dụ: bak, tmp, log
+
 # Settings - Tools section labels
 settings_duplicates_header = BẢN SAO
 settings_check_method_label = PHƯƠNG PHÁP SO SÁNH
 settings_check_method = Phương pháp
-settings_hash_type_label = LOẠI HÀM BĂM
-settings_hash_type = Loại hàm băm
+settings_hash_type_label = LOẠI MÃ BĂM
+settings_hash_type = Loại mã băm
 settings_hash_type_desc = Blake3 - là lựa chọn được khuyến nghị, trong khi CRC32 có khả năng tạo ra kết quả dương tính giả
-settings_similar_images_header = CÁC HÌNH ẢNH TƯƠNG TỰ
+settings_similar_images_header = ẢNH TƯƠNG TỰ
 settings_similarity_preset = Ngưỡng tương đồng
 settings_similarity_desc = Rất cao = chỉ gần giống hệt
-settings_hash_size = Kích thước hàm băm
+settings_hash_size = Kích thước mã băm
 settings_hash_size_desc = Các kích thước lớn hơn có xu hướng tạo ra ít kết quả dương tính giả hơn, nhưng đồng thời cũng tìm thấy ít hình ảnh tương tự hơn
 settings_hash_alg = Thuật toán băm
 settings_image_filter = Bộ lọc thay đổi kích thước
@@ -144,7 +182,7 @@ settings_broken_archive = Lưu trữ
 settings_broken_image = Hình ảnh
 settings_broken_font = Kiểu chữ
 settings_broken_markup = Định dạng (JSON/XML/TOML)
-settings_similar_videos_header = CÁC VIDEO TƯƠNG TỰ (ÂM THANH)
+settings_similar_videos_header = VIDEO TƯƠNG TỰ (ÂM THANH)
 settings_similar_videos_audio_preset = Cài đặt sẵn cho độ tương đồng của âm thanh
 settings_similar_videos_audio_preset_desc = Kiểm soát mức độ chặt chẽ mà âm thanh phải khớp
 settings_bad_names_header = TÊN XẤU
@@ -155,10 +193,12 @@ settings_bad_names_space = Các khoảng trắng ở đầu/cuối
 settings_bad_names_non_ascii = Ký tự không thuộc bảng ASCII
 settings_bad_names_duplicated = Ký tự lặp lại
 settings_ignore_same_resolution = Bỏ qua các hình ảnh có cùng độ phân giải
+
 # Settings - Appearance section
 settings_appearance_label = GIAO DIỆN
 settings_dark_theme = Chủ đề tối
 settings_dark_theme_desc = Sử dụng giao diện màu tối
+
 # Settings - Diagnostics tab
 diagnostics_header = CHẨN ĐOÁN
 diagnostics_thumbnails = Bộ nhớ đệm ảnh thu nhỏ
@@ -166,7 +206,7 @@ diagnostics_app_cache = Bộ nhớ đệm của ứng dụng
 diagnostics_refresh = Làm mới
 diagnostics_clear_thumbnails = Xóa hình thu nhỏ
 diagnostics_open_thumbnails_folder = Mở thư mục
-diagnostics_clear_cache = Xóa bộ nhớ cache
+diagnostics_clear_cache = Xóa bộ nhớ đệm
 diagnostics_open_cache_folder = Mở thư mục
 diagnostics_export_logs = Xuất nhật ký
 logs_label = NHẬT KÝ
@@ -179,20 +219,23 @@ diagnostics_collect_test_run = Chạy
 diagnostics_collect_test_stop = Dừng lại
 collect_test_cancelled = Đã bị người dùng dừng lại
 diag_confirm_clear_thumbnails = Xóa toàn bộ bộ nhớ đệm hình thu nhỏ?
-diag_confirm_clear_cache = Xóa toàn bộ bộ nhớ cache của ứng dụng?
+diag_confirm_clear_cache = Xóa toàn bộ bộ nhớ đệm của ứng dụng?
 about_repo = Kho lưu trữ
 about_translate = Dịch thuật
 about_donate = Hỗ trợ
+
 # Collect-test result popup
 collect_test_title = Kết quả kiểm tra
 collect_test_volumes = Ổ đĩa:
 collect_test_folders = Thư mục:
 collect_test_files = Tệp:
 collect_test_time = Thời gian:
+
 # Licenses
 licenses_label = GIẤY PHÉP SỬ DỤNG
 third_party_licenses = Giấy phép của bên thứ ba
 licenses_popup_title = Giấy phép của bên thứ ba
+
 # Directories screen
 directories_include_header = Bao gồm
 directories_included = Đã bao gồm
@@ -203,10 +246,12 @@ no_paths = Không có đường dẫn - thêm vào phần dưới đây
 directories_volume_header = Ổ đĩa
 directories_volume_refresh = Làm mới
 directories_volume_add = Thêm
+
 # Bottom navigation
 nav_home = Bắt đầu
 nav_dirs = Thư mục
 nav_settings = Cài đặt
+
 # Status messages set from Rust
 status_ready = Sẵn sàng
 status_stopped = Đã dừng
@@ -229,6 +274,7 @@ rename_error_read_file_name = Không thể đọc tên tệp
 rename_error_read_directory = Không thể đọc thư mục
 and_more_prefix = ...và
 and_more_suffix = thêm nữa
+
 # Gallery / delete popups
 gallery_delete_button = Xóa
 gallery_back = Quay lại
@@ -240,23 +286,29 @@ app_subtitle = Để tưởng nhớ trận chiến Cedynia (năm 972 CN)
 app_license = Giao diện người dùng cho Czkawka Core - Giấy phép GPL-3.0
 about_app_label = GIỚI THIỆU
 cache_label = BỘ NHỚ ĐỆM
+
 # Notification
 scan_completed_notification = Quá trình quét đã hoàn tất - Tìm thấy { $file_count } mục
+
 # Confirm popups (set from Rust)
 confirm_clean_exif = Bạn có chắc chắn muốn xóa các thẻ EXIF khỏi { $n } tệp đã chọn không?
 confirm_delete_items = Bạn có chắc chắn muốn xóa { $n } mục đã chọn không?
 gallery_confirm_delete_msg = Bạn sắp xóa { $total_images } ảnh trong { $total_groups } nhóm.
 gallery_confirm_delete_warning = Tất cả các mục đã được chọn trong { $unsafe_groups } nhóm!
+
 # Settings - SameMusic fingerprint warning
 same_music_fingerprint_warning = Việc tính toán và so sánh dấu vân âm thanh đòi hỏi rất nhiều tài nguyên và có thể mất nhiều thời gian. Chúng tôi khuyến nghị nên sử dụng Krokiet trên một hệ thống máy tính để bàn để thực hiện tác vụ này.
+
 # Scan stage labels (shown during scan progress)
 # Group headers in scan results
 duplicates_group_header = { $count } tệp x { $per_file } / tệp = { $total } tổng cộng
-similar_images_group_header = { $count } hình ảnh tương tự
+similar_images_group_header = { $count } ảnh tương tự
 same_music_group_header = { $count } bản nhạc tương tự
 similar_videos_group_header = { $count } video tương tự
+
 # Rename confirmation
 confirm_rename_items = Bạn có chắc chắn muốn đổi tên { $n } tệp đã chọn không?
+
 # Combo-box option labels (translatable display names)
 option_search_mode_biggest = Lớn nhất
 option_search_mode_smallest = Nhỏ nhất
@@ -277,10 +329,12 @@ option_max_size_unlimited = Không giới hạn
 option_audio_preset_identical = Giống hệt nhau
 option_audio_preset_clip = Đoạn ngắn nằm trong đoạn dài hơn
 option_audio_preset_similar = Tương tự
+
 # Volume labels (shown in the directories screen)
 volume_internal_storage = Bộ nhớ trong
 volume_sd_card = Thẻ nhớ (thẻ SD)
 volume_storage = Dung lượng lưu trữ
+
 # Directories screen
 directories_referenced_tooltip = Đã tham chiếu (chưa bị xóa)
 directories_include_section_header = ĐÃ BAO GỒM
@@ -302,10 +356,12 @@ path_edit_not_exists = Đường dẫn không tồn tại
 path_edit_is_dir = Thư mục
 path_edit_is_file = Tệp
 path_edit_no_newlines = Đường dẫn không được chứa ký tự xuống dòng - Không được sử dụng phím Enter
+
 ctx_menu_title = Mở
 ctx_open_file = Mở mục
 ctx_open_folder = Mở thư mục cha
 dir_open_folder = Mở thư mục
+
 # Compare view
 compare_label = So sánh
 compare_loading = Đang tải hình ảnh...
@@ -316,3 +372,4 @@ compare_mode_split = Chia tách
 compare_mode_overlay = Lớp phủ
 compare_mode_diff = Sự khác biệt
 compare_res_mismatch = Các độ phân giải khác nhau - kết quả so sánh có thể không chính xác
+

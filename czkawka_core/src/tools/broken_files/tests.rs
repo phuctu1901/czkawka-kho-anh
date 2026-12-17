@@ -370,6 +370,7 @@ fn make_broken_entry(name: &str, errors: &[(CheckedTypesSingle, Option<&str>)]) 
         modified_date: 0,
         size: 0,
         errors: errors.iter().map(|(k, v)| (*k, v.map(str::to_string))).collect(),
+        good_copy: None,
     }
 }
 
@@ -527,4 +528,119 @@ fn test_multiple_avif_valid_and_broken() {
     let results = run_check(&temp_dir, CheckedTypes::IMAGE);
     assert_eq!(results.len(), 1, "Only the corrupted AVIF should be detected");
     assert!(results[0].has_errors());
+}
+
+fn get_heic_image_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("test_resources")
+        .join("heic")
+        .join("small.heic")
+}
+
+#[test]
+fn test_heic_valid_and_truncated() {
+    let temp_dir = TempDir::new().unwrap();
+    let source = get_heic_image_path();
+    fs::copy(&source, temp_dir.path().join("valid.heic")).unwrap();
+    let mut content = fs::read(&source).unwrap();
+    content.truncate(content.len() * 6 / 10);
+    fs::write(temp_dir.path().join("cut.heic"), content).unwrap();
+
+    let results = run_check(&temp_dir, CheckedTypes::IMAGE);
+    assert_eq!(results.len(), 1, "Only the truncated HEIC should be detected");
+    assert!(results[0].path.ends_with("cut.heic"));
+}
+
+#[test]
+fn test_jpeg_with_appended_picture_not_flagged_as_broken() {
+    let temp_dir = TempDir::new().unwrap();
+    let original = fs::read(get_test_resources_path().join("images").join("normal.jpg")).unwrap();
+    fs::write(
+        temp_dir.path().join("mpf.jpg"),
+        [original.as_slice(), &original].concat(),
+    )
+    .unwrap();
+
+    let results = run_check(&temp_dir, CheckedTypes::IMAGE);
+    assert_eq!(
+        results.len(),
+        0,
+        "A complete JPEG with an appended picture is not broken"
+    );
+}
+
+//  Good copies of broken images
+
+fn scramble_after_header(source: &[u8]) -> Vec<u8> {
+    let mut bytes = source.to_vec();
+    for byte in bytes.iter_mut().take(64) {
+        *byte = 0x11;
+    }
+    bytes
+}
+
+fn good_copy_of<'a>(
+    results: &'a [BrokenEntry],
+    name: &str,
+) -> Option<&'a crate::tools::broken_files::good_copy::GoodCopy> {
+    results
+        .iter()
+        .find(|entry| entry.path.file_name().is_some_and(|n| n == name))
+        .and_then(|entry| entry.good_copy.as_ref())
+}
+
+#[test]
+fn test_broken_image_gets_readable_copy_with_same_name_and_size() {
+    use crate::tools::broken_files::good_copy::GoodCopyMatch;
+
+    let temp_dir = TempDir::new().unwrap();
+    let original = fs::read(get_test_resources_path().join("images").join("normal.jpg")).unwrap();
+    let other = fs::read(get_test_resources_path().join("images").join("normal2.jpg")).unwrap();
+    fs::write(temp_dir.path().join("IMG_0001.JPG"), scramble_after_header(&original)).unwrap();
+    fs::write(temp_dir.path().join("IMG_0001 - Copy (2).jpeg"), &original).unwrap();
+    // Twin of the broken file stored under a generated name, as photo libraries do
+    fs::write(temp_dir.path().join("0f3a9c.jpg"), scramble_after_header(&original)).unwrap();
+    // Same name, readable but re-encoded
+    fs::write(temp_dir.path().join("IMG_0002.jpg"), scramble_after_header(&other)).unwrap();
+    fs::write(temp_dir.path().join("IMG_0002 copy.jpg"), &original).unwrap();
+    // Nothing related
+    fs::write(
+        temp_dir.path().join("lonely.jpg"),
+        scramble_after_header(&original[..original.len() - 7]),
+    )
+    .unwrap();
+
+    let results = run_check(&temp_dir, CheckedTypes::IMAGE);
+    assert_eq!(results.len(), 4);
+
+    let first = good_copy_of(&results, "IMG_0001.JPG").unwrap();
+    assert!(first.path.ends_with("IMG_0001 - Copy (2).jpeg"));
+    assert_eq!(first.matched_by, GoodCopyMatch::NameAndSize);
+
+    let twin = good_copy_of(&results, "0f3a9c.jpg").unwrap();
+    assert!(twin.path.ends_with("IMG_0001 - Copy (2).jpeg"));
+    assert_eq!(twin.matched_by, GoodCopyMatch::NameAndSize);
+
+    let second = good_copy_of(&results, "IMG_0002.jpg").unwrap();
+    assert!(second.path.ends_with("IMG_0002 copy.jpg"));
+    assert_eq!(second.matched_by, GoodCopyMatch::Name);
+
+    assert!(good_copy_of(&results, "lonely.jpg").is_none());
+}
+
+#[test]
+fn test_normalized_stem_removes_copy_markers() {
+    use crate::tools::broken_files::good_copy::normalized_stem;
+
+    let stem = |name: &str| normalized_stem(&PathBuf::from(name));
+    assert_eq!(stem("IMG_1.JPG").as_deref(), Some("img_1"));
+    assert_eq!(stem("IMG_1 - Copy.JPG").as_deref(), Some("img_1"));
+    assert_eq!(stem("DSC03040 - Copy - Copy (2).JPG").as_deref(), Some("dsc03040"));
+    assert_eq!(stem("On phuc tra (1).JPG").as_deref(), Some("on phuc tra"));
+    assert_eq!(stem("anh (moi).jpg").as_deref(), Some("anh (moi)"));
+    // A burst counter is a different photo, it must stay
+    assert_eq!(
+        stem("IMG_20160209_154407_1.jpg").as_deref(),
+        Some("img_20160209_154407_1")
+    );
 }
