@@ -1,4 +1,5 @@
 use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
 
 use super::Db;
 use crate::error::{KhoError, KhoResult};
@@ -6,6 +7,22 @@ use crate::error::{KhoError, KhoResult};
 const ROOTS_KEY: &str = "roots";
 const LAST_INDEXED_KEY: &str = "last_indexed_at";
 const IMPORT_DESTINATIONS_KEY: &str = "import_destinations";
+const BACKUP_KEY: &str = "backup";
+
+/// What the app remembers about the Google Drive backup. Secrets (client secret, refresh token, encryption key)
+/// are not here; they live in the Keychain.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BackupSettings {
+    pub client_id: Option<String>,
+    /// E-mail of the signed-in Google account.
+    pub account: Option<String>,
+    /// Gates automatic backup only; a backup started by hand turns it on.
+    pub enabled: bool,
+    pub auto_backup: bool,
+    /// Kilobytes per second, 1 = 1000 bytes/s.
+    pub bandwidth_limit_kbps: Option<u64>,
+}
 
 impl Db {
     fn setting(&self, key: &str) -> KhoResult<Option<String>> {
@@ -66,5 +83,19 @@ impl Db {
         destinations.push(destination.to_string());
         let json = serde_json::to_string(&destinations).map_err(|e| KhoError::Message(e.to_string()))?;
         self.set_setting(IMPORT_DESTINATIONS_KEY, &json)
+    }
+
+    pub fn backup_settings(&self) -> KhoResult<BackupSettings> {
+        match self.setting(BACKUP_KEY)? {
+            Some(json) => {
+                serde_json::from_str(&json).map_err(|e| KhoError::Message(format!("Cài đặt sao lưu hỏng: {e}")))
+            }
+            None => Ok(BackupSettings::default()),
+        }
+    }
+
+    pub fn set_backup_settings(&self, settings: &BackupSettings) -> KhoResult<()> {
+        let json = serde_json::to_string(settings).map_err(|e| KhoError::Message(e.to_string()))?;
+        self.set_setting(BACKUP_KEY, &json)
     }
 }

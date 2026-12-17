@@ -127,6 +127,7 @@ pub struct AssetDetail {
     pub trashed_at: Option<String>,
     pub albums: Vec<AlbumRef>,
     pub people: Vec<AssetPerson>,
+    pub backup_state: crate::backup::BackupState,
 }
 
 #[derive(Serialize, Clone, PartialEq, Eq, Debug)]

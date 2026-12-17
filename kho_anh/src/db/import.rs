@@ -1,4 +1,5 @@
-//! Lookups and writes of the iPhone import: "is this file already in the library" and the rows of placed files.
+//! Lookups and writes of the iPhone import ("is this file already in the library", the rows of placed files)
+//! and the file lists of the backup.
 
 use rusqlite::{params, params_from_iter};
 
@@ -90,5 +91,32 @@ impl Db {
             })?;
         }
         Ok(jobs)
+    }
+
+    /// `(path, size, mtime in nanoseconds)` of every file a backup should hold: not trashed, not offline.
+    pub fn backup_sources(&self) -> KhoResult<Vec<(String, u64, i64)>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT path, size, mtime FROM assets WHERE trashed_at IS NULL AND offline = 0 ORDER BY path",
+            )?;
+            let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get::<_, i64>(1)? as u64, row.get(2)?)))?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
+    }
+
+    /// Paths of the assets with these ids; unknown ids are left out.
+    pub fn paths_of_ids(&self, ids: &[i64]) -> KhoResult<Vec<String>> {
+        let mut paths = Vec::with_capacity(ids.len());
+        for chunk in ids.chunks(500) {
+            let sql = format!("SELECT path FROM assets WHERE id IN ({})", placeholders(chunk.len()));
+            self.with(|conn| {
+                let mut stmt = conn.prepare(&sql)?;
+                for path in stmt.query_map(params_from_iter(chunk), |row| row.get(0))? {
+                    paths.push(path?);
+                }
+                Ok(())
+            })?;
+        }
+        Ok(paths)
     }
 }

@@ -7,6 +7,7 @@ use kho_anh_iphone::{ImportPlan, ImportRecord, ImportStatus, PhoneDevice, UndoRe
 use tauri::State;
 
 use crate::{
+    backup::{BackupConfig, BackupStatus, RestoreStatus},
     error::KhoResult,
     library::Library,
     model::{
@@ -66,7 +67,7 @@ pub async fn bucket_assets(
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn asset_detail(library: Lib<'_>, id: i64) -> CommandResult<AssetDetail> {
-    blocking(&library, move |l| l.db.asset_detail(id)).await
+    blocking(&library, move |l| l.asset_detail(id)).await
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -187,11 +188,7 @@ pub async fn phone_plan_import(
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn phone_start_import(library: Lib<'_>, device_id: String, destination: Option<String>) -> CommandResult<()> {
-    let library: Arc<Library> = Arc::clone(&library);
-    tauri::async_runtime::spawn_blocking(move || library.start_import(device_id, destination.as_deref()))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    blocking_shared(&library, move |l| l.start_import(device_id, destination.as_deref())).await
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -213,4 +210,92 @@ pub async fn import_history(library: Lib<'_>) -> CommandResult<Vec<ImportRecord>
 #[tauri::command(rename_all = "camelCase")]
 pub async fn undo_import(library: Lib<'_>, id: u64) -> CommandResult<UndoReport> {
     blocking(&library, move |l| l.undo_import(id)).await
+}
+
+/// Runs `work` on the blocking pool with the shared library handle, for work that starts a background job.
+async fn blocking_shared<T: Send + 'static>(
+    library: &Arc<Library>,
+    work: impl FnOnce(&Arc<Library>) -> KhoResult<T> + Send + 'static,
+) -> CommandResult<T> {
+    let library = Arc::clone(library);
+    tauri::async_runtime::spawn_blocking(move || work(&library))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_config(library: Lib<'_>) -> CommandResult<BackupConfig> {
+    blocking(&library, Library::backup_config).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_set_client(library: Lib<'_>, client_id: String, client_secret: String) -> CommandResult<()> {
+    blocking(&library, move |l| l.backup_set_client(&client_id, &client_secret)).await
+}
+
+/// Waits for the browser redirect, up to five minutes.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_sign_in(library: Lib<'_>) -> CommandResult<String> {
+    blocking(&library, Library::backup_sign_in).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_sign_out(library: Lib<'_>) -> CommandResult<()> {
+    blocking(&library, Library::backup_sign_out).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_create_key(library: Lib<'_>) -> CommandResult<String> {
+    blocking(&library, Library::backup_create_key).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_import_key(library: Lib<'_>, recovery_code: String) -> CommandResult<()> {
+    blocking(&library, move |l| l.backup_import_key(&recovery_code)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_set_options(
+    library: Lib<'_>,
+    enabled: bool,
+    auto_backup: bool,
+    bandwidth_limit_kbps: Option<u64>,
+) -> CommandResult<()> {
+    blocking(&library, move |l| {
+        l.backup_set_options(enabled, auto_backup, bandwidth_limit_kbps)
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_start(library: Lib<'_>) -> CommandResult<()> {
+    blocking_shared(&library, Library::start_backup).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_stop(library: Lib<'_>) -> CommandResult<()> {
+    library.stop_backup();
+    Ok(())
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_status(library: Lib<'_>) -> CommandResult<BackupStatus> {
+    blocking_shared(&library, Library::backup_status).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn restore_start(library: Lib<'_>, target: String, ids: Option<Vec<i64>>) -> CommandResult<()> {
+    blocking_shared(&library, move |l| l.start_restore(&target, ids.as_deref())).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn restore_status(library: Lib<'_>) -> CommandResult<RestoreStatus> {
+    Ok(library.backup.restore_status.get())
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn restore_stop(library: Lib<'_>) -> CommandResult<()> {
+    library.stop_restore();
+    Ok(())
 }

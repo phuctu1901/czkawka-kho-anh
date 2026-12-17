@@ -2,6 +2,7 @@
 //! commands used by the Svelte UI in `ui/`.
 
 pub mod activity;
+pub mod backup;
 mod commands;
 pub mod db;
 pub mod error;
@@ -19,6 +20,9 @@ pub mod tiles;
 
 use std::sync::Arc;
 
+// The fake Drive server compiled into the backup tests expects this helper at the crate root.
+#[cfg(test)]
+pub(crate) use backup::tests::md5_hex;
 use tauri::{Emitter, Manager};
 
 use crate::library::Library;
@@ -66,6 +70,30 @@ fn start_phone(app: &tauri::AppHandle, library: &Library) {
     }
 }
 
+/// Forwards backup and restore progress to the UI and loads the backup state off the main thread (it may read
+/// the Keychain).
+fn start_backup_service(app: &tauri::AppHandle, library: &Arc<Library>) {
+    let status_handle = app.clone();
+    library.backup.status.set_listener(Box::new(move |status| {
+        if let Err(e) = status_handle.emit("backup-status", status) {
+            log::warn!("Cannot send backup status: {e}");
+        }
+    }));
+    let restore_handle = app.clone();
+    library.backup.restore_status.set_listener(Box::new(move |status| {
+        if let Err(e) = restore_handle.emit("restore-status", status) {
+            log::warn!("Cannot send restore status: {e}");
+        }
+    }));
+    let loading = Arc::clone(library);
+    let spawned = std::thread::Builder::new()
+        .name("kho-backup-init".to_string())
+        .spawn(move || loading.init_backup());
+    if let Err(e) = spawned {
+        log::error!("Cannot start the backup set-up thread: {e}");
+    }
+}
+
 pub fn run() {
     // The shared logger writes into the Czkawka cache folder, which must be resolved first
     let config_cache = czkawka_core::common::config_cache_path::set_config_cache_path("Czkawka", "KhoAnh");
@@ -107,6 +135,7 @@ pub fn run() {
                 }
             }));
             start_phone(app.handle(), &library);
+            start_backup_service(app.handle(), &library);
             let has_roots = library.db.roots().is_ok_and(|roots| !roots.is_empty());
             if has_roots {
                 app.state::<Arc<Library>>().start_index();
@@ -148,12 +177,26 @@ pub fn run() {
             commands::import_status,
             commands::import_history,
             commands::undo_import,
+            commands::backup_config,
+            commands::backup_set_client,
+            commands::backup_sign_in,
+            commands::backup_sign_out,
+            commands::backup_create_key,
+            commands::backup_import_key,
+            commands::backup_set_options,
+            commands::backup_start,
+            commands::backup_stop,
+            commands::backup_status,
+            commands::restore_start,
+            commands::restore_status,
+            commands::restore_stop,
         ])
         .build(tauri::generate_context!());
     match result {
         Ok(app) => app.run(move |_, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 exit_library.ml.request_stop();
+                exit_library.backup.request_stop();
             }
         }),
         Err(e) => {

@@ -20,6 +20,7 @@ use std::{
 pub use assets::{AssetFile, ThumbJob, ThumbState};
 pub use ml::{FaceRecord, MlJob, MlResult};
 use rusqlite::{Connection, OpenFlags};
+pub use settings::BackupSettings;
 
 use crate::{
     error::{KhoError, KhoResult},

@@ -22,6 +22,7 @@ tauri-build = { version = "2", features = [] }
 czkawka_core = { path = "../czkawka_core", version = "12.0.2" }
 kho_anh_ml = { path = "../kho_anh_ml", version = "0.1.0" }
 kho_anh_iphone = { path = "../kho_anh_iphone", version = "0.1.0" }
+kho_anh_backup = { path = "../kho_anh_backup", version = "0.1.0" }
 imagia = { version = "0.2.0", default-features = false, features = ["common", "farbfeld", "raw", "resize", "metadata"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
@@ -50,6 +51,11 @@ objc2-core-media = { version = "0.3", default-features = false, features = ["std
 
 [dev-dependencies]
 tempfile = "3"
+# The backup tests run against the fake Drive server of kho_anh_backup's own tests, which needs these.
+base64 = "0.22"
+md-5 = "0.11"
+sha2 = "0.11.3"
+url = "2.5"
 
 [lints]
 workspace = true

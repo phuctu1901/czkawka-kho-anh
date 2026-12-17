@@ -13,6 +13,7 @@ use std::{
 use kho_anh_ml::Backend;
 
 use crate::{
+    backup::BackupService,
     db::{AssetFile, Db, ThumbJob, ThumbState},
     error::{KhoError, KhoResult},
     media::{self, MediaCache, RenderError, Variant},
@@ -43,6 +44,7 @@ pub struct Library {
     pub ml: MlEngine,
     pub priority: Priority,
     pub phone: PhoneImport,
+    pub backup: BackupService,
     pub(crate) running: AtomicBool,
     progress: Mutex<Progress>,
     listener: Mutex<Option<StatusListener>>,
@@ -86,15 +88,22 @@ fn lower_thread_priority() {
 fn lower_thread_priority() {}
 
 impl Library {
+    /// The library of the app: real AI models folder, Keychain and Google endpoints.
     pub fn open(data_dir: &Path, cache_dir: &Path) -> KhoResult<Self> {
-        Self::open_with(
+        Self::open_with_backup(
             data_dir,
             cache_dir,
             MlEngine::new(crate::paths::models_dir(data_dir), Backend::default()),
+            BackupService::for_app(data_dir, cache_dir),
         )
     }
 
+    /// A library whose backup keeps its secrets in memory, so nothing reaches the Keychain.
     pub fn open_with(data_dir: &Path, cache_dir: &Path, ml: MlEngine) -> KhoResult<Self> {
+        Self::open_with_backup(data_dir, cache_dir, ml, BackupService::detached(data_dir, cache_dir))
+    }
+
+    pub fn open_with_backup(data_dir: &Path, cache_dir: &Path, ml: MlEngine, backup: BackupService) -> KhoResult<Self> {
         let cores = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
         Ok(Self {
             db: Db::open(&data_dir.join("library.db"))?,
@@ -103,6 +112,7 @@ impl Library {
             ml,
             priority: Priority::default(),
             phone: PhoneImport::default(),
+            backup,
             running: AtomicBool::new(false),
             progress: Mutex::new(Progress::default()),
             listener: Mutex::new(None),
@@ -191,10 +201,14 @@ impl Library {
                 library.running.store(false, Ordering::Release);
                 library.report(IndexStage::Idle, 0, 0);
                 match indexed {
-                    // New pictures get their AI analysis once the models are there; the first download is the
-                    // user's choice (`start_ml`).
-                    Ok(()) if library.ml.models_ready() => library.start_ml(),
-                    Ok(()) => {}
+                    Ok(()) => {
+                        // New pictures get their AI analysis once the models are there; the first download is
+                        // the user's choice (`start_ml`).
+                        if library.ml.models_ready() {
+                            library.start_ml();
+                        }
+                        library.maybe_auto_backup();
+                    }
                     Err(e) => log::error!("Indexing failed: {e}"),
                 }
             });

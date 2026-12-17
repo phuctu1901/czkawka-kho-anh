@@ -320,12 +320,16 @@ export const vi = {
     clientSaved: 'Đã lưu OAuth client',
     guideSummary: 'Hướng dẫn tạo OAuth client (khoảng 10 phút)',
     guideSteps: [
-      'Mở console.cloud.google.com bằng tài khoản Google sẽ chứa bản sao lưu, rồi tạo một dự án mới (đặt tên tuỳ ý).',
+      'Mở console.cloud.google.com bằng tài khoản Google sẽ chứa bản sao lưu, tạo một dự án mới (New Project) rồi chọn dự án đó.',
       'Vào "APIs & Services" → "Library", tìm "Google Drive API" và bấm "Enable".',
-      'Vào "OAuth consent screen": chọn loại người dùng "External", điền tên ứng dụng và e-mail của bạn, ' +
-        'sau đó bấm "Publish app" để chuyển sang "In production". Nếu để ở "Testing", Google bắt đăng nhập lại sau mỗi 7 ngày.',
-      'Vào "Credentials" → "Create credentials" → "OAuth client ID" và chọn loại ứng dụng "Desktop app".',
-      'Sao chép "Client ID" và "Client secret" vừa tạo rồi dán vào hai ô bên dưới.',
+      'Vào "Google Auth Platform" → "Branding", bấm "Get Started": điền tên ứng dụng và e-mail của bạn, chọn Audience "External", bấm "Create".',
+      'Vào "Google Auth Platform" → "Data Access" → "Add or Remove Scopes": chỉ tick ".../auth/drive.file", bấm "Update" rồi "Save".',
+      'Vào "Google Auth Platform" → "Audience", bấm "Publish app" để chuyển sang "In production". ' +
+        'Nếu để ở "Testing", Google bắt đăng nhập lại sau mỗi 7 ngày.',
+      'Vào "Google Auth Platform" → "Clients" → "Create Client", chọn loại "Desktop app". ' +
+        'Chép ngay "Client ID" và "Client secret" (secret chỉ hiện đầy đủ một lần) rồi dán vào hai ô bên dưới.',
+      'Cất Client ID và Client secret cùng chỗ với mã khôi phục: khôi phục trên máy Mac khác cần đúng OAuth client này ' +
+        '(cùng dự án Google Cloud), nếu không Drive sẽ hiện như trống.',
     ],
 
     signInTitle: 'Đăng nhập Google',

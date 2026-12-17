@@ -99,6 +99,7 @@ impl Library {
         if self.ml.models_ready() {
             self.start_ml();
         }
+        self.maybe_auto_backup();
         Ok(())
     }
 

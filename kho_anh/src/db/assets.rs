@@ -121,6 +121,8 @@ impl Db {
                         trashed_at: row.get(24)?,
                         albums: Vec::new(),
                         people: Vec::new(),
+                        // Filled in by `Library::asset_detail`, which knows the backup.
+                        backup_state: crate::backup::BackupState::None,
                     })
                 })
                 .optional()?
