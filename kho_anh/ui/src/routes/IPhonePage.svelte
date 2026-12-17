@@ -154,7 +154,7 @@
       </section>
     {:else if showSummary && status}
       <!-- Holds whether or not the backend counts failed items in `done`. -->
-      {@const stopped = status.done + status.errors.length < status.total}
+      {@const stopped = status.done < status.total}
       <section class="card">
         <h2 class="card-title">
           {#if stopped}

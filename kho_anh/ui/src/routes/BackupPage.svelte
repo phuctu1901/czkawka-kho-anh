@@ -511,7 +511,7 @@
             </div>
           {:else}
             {#if restoreFinished && restore}
-              {@const stopped = restore.done + restore.errors.length < restore.total}
+              {@const stopped = restore.done < restore.total}
               <div class="notice {stopped || restore.errors.length ? 'warn' : 'ok'}">
                 <Icon path={stopped || restore.errors.length ? mdiAlertOutline : mdiCheckCircleOutline} size={18} />
                 <div>
