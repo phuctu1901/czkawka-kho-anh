@@ -4,9 +4,31 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
+description = "Import photos and videos from a USB-connected iPhone into the Kho Ảnh library"
 publish = false
 
 [dependencies]
+blake3 = "1.8"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+imagia = { version = "0.2.0", default-features = false, features = ["jpeg", "png", "heif", "metadata"] }
+libc = "0.2"
+log = "0.4.35"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFRunLoop"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGImage"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSArray", "NSData", "NSDictionary", "NSEnumerator", "NSValue", "NSError", "NSDate", "NSObject"] }
+objc2-image-capture-core = "0.3"
+
+[dev-dependencies]
+blake3 = "1.8"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+tempfile = "3"
 
 [lints]
 workspace = true
