@@ -55,7 +55,7 @@ fn migrations_are_idempotent() {
     let version: i64 = db
         .with(|conn| Ok(conn.pragma_query_value(None, "user_version", |row| row.get(0))?))
         .unwrap();
-    assert_eq!(version, 2);
+    assert_eq!(version, 3);
     let mode: String = db
         .with(|conn| Ok(conn.pragma_query_value(None, "journal_mode", |row| row.get(0))?))
         .unwrap();
@@ -428,4 +428,63 @@ fn settings_roundtrip() {
     assert_eq!(t.db.last_indexed_at().unwrap(), None);
     t.db.set_last_indexed_at("2026-12-17T10:00:00").unwrap();
     assert_eq!(t.db.last_indexed_at().unwrap().as_deref(), Some("2026-12-17T10:00:00"));
+}
+
+/// A database written by the version before the import existed: two migrations applied, no `blake3` column.
+#[test]
+fn database_without_blake3_is_upgraded_in_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let old = rusqlite::Connection::open(&path).unwrap();
+    for sql in schema::MIGRATIONS.iter().take(2) {
+        old.execute_batch(sql).unwrap();
+    }
+    old.pragma_update(None, "user_version", 2).unwrap();
+    old.execute(
+        "INSERT INTO assets (path, folder, file_name, stem_key, ext, size, mtime, kind, taken_at) \
+         VALUES ('/lib/IMG_0001.HEIC', '/lib', 'IMG_0001.HEIC', 'img_0001', 'heic', 10, 1, 'image', '2024-03-05T10:00:00')",
+        [],
+    )
+    .unwrap();
+    old.execute("INSERT INTO settings (key, value) VALUES ('roots', '[\"/lib\"]')", [])
+        .unwrap();
+    drop(old);
+
+    let db = Db::open(&path).unwrap();
+    let version: usize = db
+        .with(|conn| Ok(conn.pragma_query_value(None, "user_version", |row| row.get(0))?))
+        .unwrap();
+    assert_eq!(version, schema::MIGRATIONS.len());
+    assert_eq!(db.roots().unwrap(), ["/lib"]);
+    assert_eq!(db.visible_asset_count().unwrap(), 1);
+    let hash: Option<String> = db
+        .with(|conn| Ok(conn.query_row("SELECT blake3 FROM assets", [], |row| row.get(0))?))
+        .unwrap();
+    assert_eq!(hash, None);
+    db.set_blake3(&[("/lib/IMG_0001.HEIC".to_string(), "abcd".to_string())])
+        .unwrap();
+    assert!(db.has_blake3("abcd").unwrap());
+}
+
+#[test]
+fn import_lookups_match_name_date_and_hash() {
+    let t = test_db();
+    insert(
+        &t.db,
+        "IMG_0001.HEIC",
+        Some("2024-03-05T10:00:00"),
+        Some("exif"),
+        AssetKind::Image,
+    );
+    assert!(t.db.has_name_size("img_0001.heic", 10).unwrap());
+    assert!(!t.db.has_name_size("img_0001.heic", 11).unwrap());
+    assert!(!t.db.has_name_size("img_0002.heic", 10).unwrap());
+    assert!(t.db.has_date_size("2024-03-05T10:00:00", 10).unwrap());
+    assert!(!t.db.has_date_size("2024-03-05T10:00:01", 10).unwrap());
+    assert!(!t.db.has_date_size("2024-03-05T10:00:00", 11).unwrap());
+    assert!(!t.db.has_blake3("abcd").unwrap());
+    t.db.set_blake3(&[("/lib/IMG_0001.HEIC".to_string(), "abcd".to_string())])
+        .unwrap();
+    assert!(t.db.has_blake3("abcd").unwrap());
+    assert_eq!(t.db.ids_of_paths(&["/lib/IMG_0001.HEIC".to_string()]).unwrap().len(), 1);
 }

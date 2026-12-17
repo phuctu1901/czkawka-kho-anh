@@ -50,6 +50,8 @@ pub struct MlEngine {
     clip: Mutex<Option<(Backend, Arc<Clip>)>>,
     faces: Mutex<Option<(Backend, Arc<FaceAnalyzer>)>>,
     running: AtomicBool,
+    /// A start was asked for while a job was running; it runs once more for what became pending meanwhile.
+    rerun: AtomicBool,
     /// Image models are loading; the first `CoreML` load compiles them for minutes.
     preparing: AtomicBool,
     stop: AtomicBool,
@@ -77,6 +79,7 @@ impl MlEngine {
             clip: Mutex::new(None),
             faces: Mutex::new(None),
             running: AtomicBool::new(false),
+            rerun: AtomicBool::new(false),
             preparing: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             download: Mutex::new(Download::default()),

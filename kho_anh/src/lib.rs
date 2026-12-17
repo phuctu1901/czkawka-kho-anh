@@ -10,6 +10,7 @@ pub mod media;
 pub mod ml;
 pub mod model;
 pub mod paths;
+pub mod phone;
 pub mod priority;
 pub mod protocol;
 pub mod scan;
@@ -28,6 +29,41 @@ fn log_filter(record: &log::Record<'_>) -> bool {
             .iter()
             .any(|m| module.starts_with(m))
     })
+}
+
+/// Forwards import progress to the UI and starts watching for iPhones. `ImageCaptureSource::start` queues its
+/// work on the main thread and returns at once, so it is fine to call from `setup`.
+fn start_phone(app: &tauri::AppHandle, library: &Library) {
+    let status_handle = app.clone();
+    library.phone.set_listener(Box::new(move |status| {
+        if let Err(e) = status_handle.emit("import-status", status) {
+            log::warn!("Cannot send import status: {e}");
+        }
+    }));
+    let source = match kho_anh_iphone::ImageCaptureSource::start() {
+        Ok(source) => source,
+        Err(e) => {
+            log::error!("Cannot watch for iPhones: {e}");
+            return;
+        }
+    };
+    let changes = source.subscribe();
+    library.phone.set_source(Arc::new(source));
+    let devices_handle = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("kho-phone-devices".to_string())
+        .spawn(move || {
+            for devices in changes {
+                log::info!("Phones connected: {}", devices.len());
+                if let Err(e) = devices_handle.emit("phone-devices", &devices) {
+                    log::warn!("Cannot send the device list: {e}");
+                }
+            }
+        });
+    match spawned {
+        Ok(_) => log::info!("Watching for iPhones on USB"),
+        Err(e) => log::error!("Cannot start the device event thread: {e}"),
+    }
 }
 
 pub fn run() {
@@ -70,6 +106,7 @@ pub fn run() {
                     log::warn!("Cannot send AI status: {e}");
                 }
             }));
+            start_phone(app.handle(), &library);
             let has_roots = library.db.roots().is_ok_and(|roots| !roots.is_empty());
             if has_roots {
                 app.state::<Arc<Library>>().start_index();
@@ -104,6 +141,13 @@ pub fn run() {
             commands::ml_status,
             commands::start_ml,
             commands::reveal_in_finder,
+            commands::phone_devices,
+            commands::phone_plan_import,
+            commands::phone_start_import,
+            commands::phone_cancel_import,
+            commands::import_status,
+            commands::import_history,
+            commands::undo_import,
         ])
         .build(tauri::generate_context!());
     match result {

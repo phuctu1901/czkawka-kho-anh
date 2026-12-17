@@ -78,6 +78,37 @@ pub fn root_index(db: &Db, root: &str) -> KhoResult<HashMap<String, Existing>> {
     })
 }
 
+/// Rows already stored for exactly these paths.
+pub fn existing_for(db: &Db, paths: &[&str]) -> KhoResult<HashMap<String, Existing>> {
+    let mut existing = HashMap::new();
+    for chunk in paths.chunks(500) {
+        let sql = format!(
+            "SELECT path, id, size, mtime, offline FROM assets WHERE path IN ({})",
+            placeholders(chunk.len())
+        );
+        db.with(|conn| {
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map(params_from_iter(chunk), |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    Existing {
+                        id: row.get(1)?,
+                        size: row.get(2)?,
+                        mtime: row.get(3)?,
+                        offline: row.get(4)?,
+                    },
+                ))
+            })?;
+            for row in rows {
+                let (path, old) = row?;
+                existing.insert(path, old);
+            }
+            Ok(())
+        })?;
+    }
+    Ok(existing)
+}
+
 pub fn set_offline(db: &Db, ids: &[i64], offline: bool) -> KhoResult<()> {
     for chunk in ids.chunks(500) {
         let sql = format!(
@@ -154,7 +185,7 @@ const UPSERT_SQL: &str = "INSERT INTO assets (path, folder, file_name, stem_key,
     ON CONFLICT (path) DO UPDATE SET folder = ?2, file_name = ?3, stem_key = ?4, ext = ?5, size = ?6, mtime = ?7, \
     kind = ?8, width = ?9, height = ?10, taken_at = ?11, date_source = ?12, make = ?13, model = ?14, lens = ?15, \
     f_number = ?16, exposure = ?17, iso = ?18, focal = ?19, lat = ?20, lon = ?21, duration_ms = ?22, \
-    search_text = ?23, broken = 0, offline = 0, thumb_ok = 0, faces_done = 0";
+    search_text = ?23, broken = 0, offline = 0, thumb_ok = 0, faces_done = 0, blake3 = NULL";
 
 const LIVE_VIDEO: &str = "SELECT v.id FROM assets v WHERE v.folder = assets.folder AND v.stem_key = assets.stem_key \
     AND v.kind = 'video' AND v.ext = 'mov' AND (v.duration_ms IS NULL OR v.duration_ms <= ?1) ORDER BY v.id LIMIT 1";

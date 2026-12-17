@@ -3,6 +3,7 @@
 mod albums;
 mod assets;
 mod filter;
+mod import;
 mod ml;
 mod people;
 mod schema;

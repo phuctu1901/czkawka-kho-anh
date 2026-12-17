@@ -213,6 +213,29 @@ fn scan_root(db: &Db, root: &str, progress: &Progress<'_>, summary: &mut ScanSum
     Ok(())
 }
 
+/// Indexes exactly `paths` (files inside `root` that an import just placed) without walking the library, which
+/// takes minutes on a big external drive. Files that are not media, are gone, or are already indexed with the
+/// same size and modification time are left alone. Returns the paths that were stored.
+pub fn index_files(db: &Db, root: &Path, paths: &[PathBuf], progress: &Progress<'_>) -> KhoResult<Vec<String>> {
+    let found: Vec<Found> = paths
+        .iter()
+        .filter_map(|path| found_file(root, path, &fs::metadata(path).ok()?))
+        .collect();
+    let found_paths: Vec<&str> = found.iter().map(|file| file.path.as_str()).collect();
+    let existing = store::existing_for(db, &found_paths)?;
+    let to_read: Vec<&Found> = found
+        .iter()
+        .filter(|file| {
+            existing
+                .get(&file.path)
+                .is_none_or(|old| old.size != file.size || old.mtime != file.mtime)
+        })
+        .collect();
+    read_and_store(db, root, &to_read, &existing, progress)?;
+    store::pair_live_photos(db)?;
+    Ok(to_read.into_iter().map(|file| file.path.clone()).collect())
+}
+
 fn read_and_store(
     db: &Db,
     root: &Path,

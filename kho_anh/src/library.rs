@@ -13,11 +13,12 @@ use std::{
 use kho_anh_ml::Backend;
 
 use crate::{
-    db::{AssetFile, Db, ThumbState},
+    db::{AssetFile, Db, ThumbJob, ThumbState},
     error::{KhoError, KhoResult},
     media::{self, MediaCache, RenderError, Variant},
     ml::MlEngine,
     model::{AssetKind, EmptyTrashResult, IndexStage, IndexStatus},
+    phone::PhoneImport,
     priority::Priority,
     scan,
     tiles::TileProxy,
@@ -41,7 +42,8 @@ pub struct Library {
     pub tiles: TileProxy,
     pub ml: MlEngine,
     pub priority: Priority,
-    running: AtomicBool,
+    pub phone: PhoneImport,
+    pub(crate) running: AtomicBool,
     progress: Mutex<Progress>,
     listener: Mutex<Option<StatusListener>>,
     /// Requests from the UI: as many threads as cores, default priority.
@@ -100,6 +102,7 @@ impl Library {
             tiles: TileProxy::new(cache_dir).map_err(KhoError::Message)?,
             ml,
             priority: Priority::default(),
+            phone: PhoneImport::default(),
             running: AtomicBool::new(false),
             progress: Mutex::new(Progress::default()),
             listener: Mutex::new(None),
@@ -129,7 +132,7 @@ impl Library {
     }
 
     /// Records progress and tells the listener, at most every 200 ms unless the stage changed.
-    fn report(&self, stage: IndexStage, done: u64, total: u64) {
+    pub(crate) fn report(&self, stage: IndexStage, done: u64, total: u64) {
         let due = {
             let mut progress = self.progress.lock().unwrap_or_else(PoisonError::into_inner);
             let due = progress.stage != stage
@@ -230,7 +233,12 @@ impl Library {
     }
 
     pub(crate) fn pregenerate_thumbs(&self) -> KhoResult<()> {
-        let jobs = self.db.pending_thumbs()?;
+        self.make_thumbs(&self.db.pending_thumbs()?);
+        Ok(())
+    }
+
+    /// Timeline thumbnails for `jobs` on the background pool, reported as the `thumbnails` index stage.
+    pub(crate) fn make_thumbs(&self, jobs: &[ThumbJob]) {
         let total = jobs.len() as u64;
         let done = AtomicU64::new(0);
         let started = Instant::now();
@@ -252,7 +260,6 @@ impl Library {
             }
         });
         log::info!("{total} thumbnails made in {:?}", started.elapsed());
-        Ok(())
     }
 
     /// Thumbnail or preview JPEG for the UI, rendered on the interactive pool when not cached.
@@ -371,7 +378,7 @@ impl Library {
 
 /// `NSFileManager` needs no extra permission and reports each file; the Finder method would prompt for
 /// automation access and fails for a whole batch at once.
-fn trash_context() -> trash::TrashContext {
+pub(crate) fn trash_context() -> trash::TrashContext {
     #[cfg_attr(
         not(target_os = "macos"),
         expect(unused_mut, reason = "only macOS configures the context")

@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use kho_anh_iphone::{ImportPlan, ImportRecord, ImportStatus, PhoneDevice, UndoReport};
 use tauri::State;
 
 use crate::{
@@ -167,4 +168,49 @@ pub async fn start_ml(library: Lib<'_>) -> CommandResult<()> {
 #[tauri::command(rename_all = "camelCase")]
 pub async fn reveal_in_finder(library: Lib<'_>, id: i64) -> CommandResult<()> {
     blocking(&library, move |l| l.reveal_in_finder(id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn phone_devices(library: Lib<'_>) -> CommandResult<Vec<PhoneDevice>> {
+    blocking(&library, |l| l.phone.devices()).await
+}
+
+/// Waits for the device, which answers through the main thread; the blocking pool keeps it off that thread.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn phone_plan_import(
+    library: Lib<'_>,
+    device_id: String,
+    destination: Option<String>,
+) -> CommandResult<ImportPlan> {
+    blocking(&library, move |l| l.plan_import(&device_id, destination.as_deref())).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn phone_start_import(library: Lib<'_>, device_id: String, destination: Option<String>) -> CommandResult<()> {
+    let library: Arc<Library> = Arc::clone(&library);
+    tauri::async_runtime::spawn_blocking(move || library.start_import(device_id, destination.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn phone_cancel_import(library: Lib<'_>) -> CommandResult<()> {
+    library.phone.cancel();
+    Ok(())
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn import_status(library: Lib<'_>) -> CommandResult<ImportStatus> {
+    Ok(library.phone.status())
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn import_history(library: Lib<'_>) -> CommandResult<Vec<ImportRecord>> {
+    blocking(&library, Library::import_history).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn undo_import(library: Lib<'_>, id: u64) -> CommandResult<UndoReport> {
+    blocking(&library, move |l| l.undo_import(id)).await
 }

@@ -3,7 +3,7 @@ use rusqlite::Connection;
 use crate::error::KhoResult;
 
 /// One entry per schema version; `user_version` holds how many have been applied.
-const MIGRATIONS: &[&str] = &[
+pub(super) const MIGRATIONS: &[&str] = &[
     "
 CREATE TABLE assets (
     id INTEGER PRIMARY KEY,
@@ -95,6 +95,13 @@ CREATE TABLE clip_embeddings (
     embedding BLOB NOT NULL
 );
 CREATE INDEX people_hidden ON people (hidden);
+",
+    // `blake3` is known for files the app imported itself; the size index answers the importer's
+    // "is this file already here" lookups without reading the whole table.
+    "
+ALTER TABLE assets ADD COLUMN blake3 TEXT;
+CREATE INDEX assets_blake3 ON assets (blake3) WHERE blake3 IS NOT NULL;
+CREATE INDEX assets_size ON assets (size);
 ",
 ];
 

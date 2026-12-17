@@ -52,9 +52,11 @@ impl Decoded<'_> {
 }
 
 impl Library {
-    /// Starts the AI job in the background; does nothing when it is already running.
+    /// Starts the AI job in the background. A running job took its work list when it started, so a start asked
+    /// for meanwhile (new pictures were indexed) makes it run once more when it finishes.
     pub fn start_ml(self: &Arc<Self>) {
         if self.ml.running.swap(true, Ordering::AcqRel) {
+            self.ml.rerun.store(true, Ordering::Release);
             return;
         }
         self.ml.stop.store(false, Ordering::Release);
@@ -68,6 +70,9 @@ impl Library {
             library.ml.release_models();
             library.ml.running.store(false, Ordering::Release);
             library.ml.notify(&library.db, true);
+            if library.ml.rerun.swap(false, Ordering::AcqRel) && !library.ml.stopping() {
+                library.start_ml();
+            }
         });
         if let Err(e) = spawned {
             log::error!("Cannot start the AI thread: {e}");
