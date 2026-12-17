@@ -28,7 +28,10 @@ fn log_filter(record: &log::Record<'_>) -> bool {
 }
 
 pub fn run() {
+    // The shared logger writes into the Czkawka cache folder, which must be resolved first
+    let config_cache = czkawka_core::common::config_cache_path::set_config_cache_path("Czkawka", "KhoAnh");
     czkawka_core::common::logger::setup_logger(false, "kho_anh", log_filter);
+    czkawka_core::common::config_cache_path::print_infos_and_warnings(config_cache.infos, config_cache.warnings);
     let data_dir = paths::data_dir();
     let cache_dir = paths::cache_dir();
     log::info!("Library database in {data_dir:?}, cache in {cache_dir:?}");

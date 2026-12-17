@@ -72,12 +72,21 @@ let mediaBase: string | null = null;
  * `kho://localhost/<kind>/<id>` on macOS/Linux, `http://kho.localhost/<kind>/<id>` on Windows/Android.
  * `convertFileSrc('')` yields the platform-specific base without percent-encoding our slashes.
  */
-export function mediaUrl(kind: MediaKind, id: number): string {
+function khoBase(): string {
   if (mediaBase === null) {
     const base = convertFileSrc('', 'kho');
     mediaBase = base.endsWith('/') ? base : `${base}/`;
   }
-  return `${mediaBase}${kind}/${id}`;
+  return mediaBase;
+}
+
+/** Map tiles go through the backend, which sends a proper User-Agent and keeps them for offline use. */
+export function tileUrlTemplate(): string {
+  return `${khoBase()}tile/{z}/{x}/{y}`;
+}
+
+export function mediaUrl(kind: MediaKind, id: number): string {
+  return `${khoBase()}${kind}/${id}`;
 }
 
 /** Backend errors arrive as (Vietnamese) strings; normalise anything else. */

@@ -1,8 +1,9 @@
 // Lazy Leaflet loader so the map code stays out of the main bundle.
 import type * as L from 'leaflet';
 import { t } from '../i18n';
+import { tileUrlTemplate } from '../api';
 
-export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const TILE_URL = tileUrlTemplate();
 export const TILE_ATTRIBUTION = `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">${t.map.attribution}</a>`;
 
 export type Leaflet = typeof L;
