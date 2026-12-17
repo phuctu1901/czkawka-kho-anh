@@ -1,0 +1,8 @@
+node_modules
+dist
+
+# The repository root ignores *.json, *.html and any "i18n" path; these belong to the frontend.
+!package.json
+!tsconfig.json
+!index.html
+!src/lib/i18n/

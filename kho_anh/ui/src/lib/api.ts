@@ -1,0 +1,88 @@
+// Typed wrapper around the Tauri backend commands, events and the `kho://` media protocol.
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type {
+  Album,
+  AssetDetail,
+  AssetFilter,
+  AssetSummary,
+  EmptyTrashResult,
+  IndexStatus,
+  MapPoint,
+  MediaKind,
+  Memory,
+  MlStatus,
+  Person,
+  TimelineBucket,
+} from './types';
+
+export const api = {
+  getRoots: () => invoke<string[]>('get_roots'),
+  setRoots: (roots: string[]) => invoke<void>('set_roots', { roots }),
+  startIndex: () => invoke<void>('start_index'),
+  indexStatus: () => invoke<IndexStatus>('index_status'),
+
+  timelineBuckets: (filter: AssetFilter) => invoke<TimelineBucket[]>('timeline_buckets', { filter }),
+  bucketAssets: (key: string, filter: AssetFilter) =>
+    invoke<AssetSummary[]>('bucket_assets', { key, filter }),
+  assetDetail: (id: number) => invoke<AssetDetail>('asset_detail', { id }),
+
+  setFavorite: (ids: number[], favorite: boolean) => invoke<void>('set_favorite', { ids, favorite }),
+  trashAssets: (ids: number[]) => invoke<void>('trash_assets', { ids }),
+  restoreAssets: (ids: number[]) => invoke<void>('restore_assets', { ids }),
+  /** `null` empties the whole trash. Files go to the macOS Trash. */
+  emptyTrash: (ids: number[] | null) => invoke<EmptyTrashResult>('empty_trash', { ids }),
+
+  listAlbums: () => invoke<Album[]>('list_albums'),
+  createAlbum: (name: string, ids: number[]) => invoke<Album>('create_album', { name, ids }),
+  renameAlbum: (id: number, name: string) => invoke<void>('rename_album', { id, name }),
+  deleteAlbum: (id: number) => invoke<void>('delete_album', { id }),
+  addToAlbum: (albumId: number, ids: number[]) => invoke<void>('add_to_album', { albumId, ids }),
+  removeFromAlbum: (albumId: number, ids: number[]) =>
+    invoke<void>('remove_from_album', { albumId, ids }),
+
+  memories: (today: string) => invoke<Memory[]>('memories', { today }),
+  mapPoints: (filter: AssetFilter) => invoke<MapPoint[]>('map_points', { filter }),
+  searchAssets: (query: string, limit: number) =>
+    invoke<AssetSummary[]>('search_assets', { query, limit }),
+
+  listPeople: (includeHidden: boolean) => invoke<Person[]>('list_people', { includeHidden }),
+  renamePerson: (id: number, name: string) => invoke<void>('rename_person', { id, name }),
+  mergePeople: (targetId: number, sourceIds: number[]) =>
+    invoke<void>('merge_people', { targetId, sourceIds }),
+  setPersonHidden: (id: number, hidden: boolean) =>
+    invoke<void>('set_person_hidden', { id, hidden }),
+
+  mlStatus: () => invoke<MlStatus>('ml_status'),
+  startMl: () => invoke<void>('start_ml'),
+  revealInFinder: (id: number) => invoke<void>('reveal_in_finder', { id }),
+};
+
+export const events = {
+  onIndexStatus: (cb: (s: IndexStatus) => void): Promise<UnlistenFn> =>
+    listen<IndexStatus>('index-status', (e) => cb(e.payload)),
+  onMlStatus: (cb: (s: MlStatus) => void): Promise<UnlistenFn> =>
+    listen<MlStatus>('ml-status', (e) => cb(e.payload)),
+};
+
+let mediaBase: string | null = null;
+
+/**
+ * URL of a media resource served by the `kho` custom protocol:
+ * `kho://localhost/<kind>/<id>` on macOS/Linux, `http://kho.localhost/<kind>/<id>` on Windows/Android.
+ * `convertFileSrc('')` yields the platform-specific base without percent-encoding our slashes.
+ */
+export function mediaUrl(kind: MediaKind, id: number): string {
+  if (mediaBase === null) {
+    const base = convertFileSrc('', 'kho');
+    mediaBase = base.endsWith('/') ? base : `${base}/`;
+  }
+  return `${mediaBase}${kind}/${id}`;
+}
+
+/** Backend errors arrive as (Vietnamese) strings; normalise anything else. */
+export function errorMessage(e: unknown): string {
+  if (typeof e === 'string') return e;
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
