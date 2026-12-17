@@ -1,0 +1,340 @@
+use std::path::PathBuf;
+
+use super::*;
+use crate::manifest::{Manifest, ManifestFile, ManifestObject};
+
+fn source(path: &str, size: u64, mtime_ns: i64) -> SourceFile {
+    SourceFile {
+        absolute_path: PathBuf::from("/library").join(path),
+        relative_path: path.to_owned(),
+        size,
+        mtime_ns,
+    }
+}
+
+fn object_id(seed: u8) -> ObjectId {
+    ObjectId::parse(&format!("{seed:02x}").repeat(32)).unwrap()
+}
+
+fn in_flight(seed: u8) -> ObjectRecord {
+    ObjectRecord {
+        object_id: object_id(seed),
+        blake3: format!("blake-{seed}"),
+        plain_size: 100,
+        cipher_size: 300,
+        cipher_md5: format!("md5-{seed}"),
+        drive_file_id: None,
+        upload: Some(UploadSession {
+            session_uri: format!("https://upload/session-{seed}"),
+            offset: 0,
+            temp_name: format!("{seed}.tmp"),
+        }),
+    }
+}
+
+#[test]
+fn file_walks_pending_uploading_uploaded() {
+    let state = StateStore::open_in_memory().unwrap();
+    let run = state.begin_run().unwrap();
+    let files = [source("a.jpg", 100, 1)];
+    assert_eq!(state.plan_run(&files, run).unwrap(), vec![Plan::Work { resume: None }]);
+    assert_eq!(state.file("a.jpg").unwrap().unwrap().state, FileState::Pending);
+    assert_eq!(state.file("missing.jpg").unwrap(), None);
+
+    state.begin_upload("a.jpg", &in_flight(1)).unwrap();
+    state.set_upload_offset(&object_id(1), 256).unwrap();
+    let record = state.file("a.jpg").unwrap().unwrap();
+    assert_eq!(
+        record.state,
+        FileState::Uploading {
+            session_uri: "https://upload/session-1".to_owned(),
+            offset: 256
+        }
+    );
+    assert_eq!(record.object_id, Some(object_id(1)));
+    assert_eq!(state.live_temp_names().unwrap(), vec!["1.tmp".to_owned()]);
+
+    // A restart resumes the same object instead of encrypting again.
+    let run = state.begin_run().unwrap();
+    assert_eq!(
+        state.plan_run(&files, run).unwrap(),
+        vec![Plan::Work {
+            resume: Some(object_id(1))
+        }]
+    );
+
+    state.finish_upload(&object_id(1), "drive-1").unwrap();
+    assert_eq!(state.file("a.jpg").unwrap().unwrap().state, FileState::Uploaded);
+    let object = state.object(&object_id(1)).unwrap().unwrap();
+    assert_eq!(object.drive_file_id.as_deref(), Some("drive-1"));
+    assert_eq!(object.upload, None);
+    assert!(state.live_temp_names().unwrap().is_empty());
+
+    let run = state.begin_run().unwrap();
+    assert_eq!(state.plan_run(&files, run).unwrap(), vec![Plan::Skip]);
+}
+
+#[test]
+fn changed_size_or_mtime_goes_back_to_pending() {
+    let state = StateStore::open_in_memory().unwrap();
+    state.plan_run(&[source("a.jpg", 100, 1)], 1).unwrap();
+    state.begin_upload("a.jpg", &in_flight(1)).unwrap();
+    state.finish_upload(&object_id(1), "drive-1").unwrap();
+
+    assert_eq!(
+        state.plan_run(&[source("a.jpg", 100, 2)], 2).unwrap(),
+        vec![Plan::Work { resume: None }]
+    );
+    let record = state.file("a.jpg").unwrap().unwrap();
+    assert_eq!(
+        (record.state, record.object_id, record.mtime_ns),
+        (FileState::Pending, None, 2)
+    );
+    assert_eq!(
+        state.plan_run(&[source("a.jpg", 101, 2)], 3).unwrap(),
+        vec![Plan::Work { resume: None }]
+    );
+
+    // The replaced content stays on Drive and is tracked as unreferenced, never deleted here.
+    let unreferenced = state.unreferenced_objects().unwrap();
+    assert_eq!(unreferenced.len(), 1);
+    assert_eq!(unreferenced[0].drive_file_id, "drive-1");
+    assert!(state.manifest_files().unwrap().is_empty());
+}
+
+#[test]
+fn failed_files_are_retried_on_the_next_run() {
+    let state = StateStore::open_in_memory().unwrap();
+    let files = [source("a.jpg", 100, 1)];
+    state.plan_run(&files, 1).unwrap();
+    state.mark_file_failed("a.jpg", "disk on fire").unwrap();
+    assert_eq!(
+        state.file("a.jpg").unwrap().unwrap().state,
+        FileState::Failed("disk on fire".to_owned())
+    );
+    assert_eq!(
+        state.failures().unwrap(),
+        vec![("a.jpg".to_owned(), "disk on fire".to_owned())]
+    );
+    assert_eq!(state.counts().unwrap().failed, 1);
+
+    assert_eq!(state.plan_run(&files, 2).unwrap(), vec![Plan::Work { resume: None }]);
+    assert_eq!(state.file("a.jpg").unwrap().unwrap().state, FileState::Pending);
+}
+
+#[test]
+fn abandoned_upload_returns_files_to_pending() {
+    let state = StateStore::open_in_memory().unwrap();
+    state.plan_run(&[source("a.jpg", 100, 1)], 1).unwrap();
+    state.begin_upload("a.jpg", &in_flight(1)).unwrap();
+    state.abandon_upload(&object_id(1)).unwrap();
+    assert_eq!(state.object(&object_id(1)).unwrap(), None);
+    let record = state.file("a.jpg").unwrap().unwrap();
+    assert_eq!((record.state, record.object_id), (FileState::Pending, None));
+
+    // An uploaded object cannot be abandoned.
+    state.begin_upload("a.jpg", &in_flight(1)).unwrap();
+    state.finish_upload(&object_id(1), "drive-1").unwrap();
+    state.abandon_upload(&object_id(1)).unwrap();
+    assert_eq!(state.file("a.jpg").unwrap().unwrap().state, FileState::Uploaded);
+}
+
+#[test]
+fn identical_content_shares_one_object() {
+    let state = StateStore::open_in_memory().unwrap();
+    state
+        .plan_run(&[source("a.jpg", 100, 1), source("copy/a.jpg", 100, 5)], 1)
+        .unwrap();
+    state.begin_upload("a.jpg", &in_flight(1)).unwrap();
+    state.finish_upload(&object_id(1), "drive-1").unwrap();
+    state.mark_file_uploaded("copy/a.jpg", &object_id(1)).unwrap();
+
+    let files = state.manifest_files().unwrap();
+    assert_eq!(
+        files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>(),
+        ["a.jpg", "copy/a.jpg"]
+    );
+    assert!(files.iter().all(|file| file.object.drive_file_id == "drive-1"));
+    assert!(state.unreferenced_objects().unwrap().is_empty());
+    let counts = state.counts().unwrap();
+    assert_eq!(
+        (
+            counts.uploaded,
+            counts.uploaded_bytes,
+            counts.total_bytes,
+            counts.total()
+        ),
+        (2, 200, 200, 2)
+    );
+}
+
+#[test]
+fn counts_and_statuses_by_state() {
+    let state = StateStore::open_in_memory().unwrap();
+    state
+        .plan_run(
+            &[
+                source("a", 1, 1),
+                source("b", 2, 1),
+                source("c", 4, 1),
+                source("d", 8, 1),
+            ],
+            1,
+        )
+        .unwrap();
+    state.begin_upload("b", &in_flight(2)).unwrap();
+    state.begin_upload("c", &in_flight(3)).unwrap();
+    state.finish_upload(&object_id(3), "drive-3").unwrap();
+    state.mark_file_failed("d", "nope").unwrap();
+    assert_eq!(
+        state.counts().unwrap(),
+        StateCounts {
+            pending: 1,
+            uploading: 1,
+            uploaded: 1,
+            failed: 1,
+            uploaded_bytes: 4,
+            total_bytes: 15
+        }
+    );
+    assert_eq!(
+        state.file_statuses().unwrap(),
+        vec![
+            ("a".to_owned(), FileStatus::Pending),
+            ("b".to_owned(), FileStatus::Uploading),
+            ("c".to_owned(), FileStatus::Uploaded),
+            ("d".to_owned(), FileStatus::Failed),
+        ]
+    );
+}
+
+#[test]
+fn files_missing_from_a_run_are_reported_not_removed() {
+    let state = StateStore::open_in_memory().unwrap();
+    state
+        .plan_run(&[source("keep.jpg", 1, 1), source("gone.jpg", 2, 1)], 1)
+        .unwrap();
+    for (path, seed) in [("keep.jpg", 1), ("gone.jpg", 2)] {
+        state.begin_upload(path, &in_flight(seed)).unwrap();
+        state.finish_upload(&object_id(seed), &format!("drive-{seed}")).unwrap();
+    }
+    state.plan_run(&[source("keep.jpg", 1, 1)], 2).unwrap();
+    let missing = state.files_not_seen_in(2).unwrap();
+    assert_eq!(missing.len(), 1);
+    assert_eq!(
+        (missing[0].relative_path.as_str(), missing[0].object_id.clone()),
+        ("gone.jpg", Some(object_id(2)))
+    );
+    assert_eq!(
+        state.manifest_files().unwrap().len(),
+        2,
+        "append-only: still in the manifest"
+    );
+
+    state.remove_objects(&[object_id(2)]).unwrap();
+    assert_eq!(state.file("gone.jpg").unwrap(), None);
+    assert_eq!(state.manifest_files().unwrap().len(), 1);
+}
+
+#[test]
+fn unfinished_work_for_vanished_files_is_forgotten() {
+    let state = StateStore::open_in_memory().unwrap();
+    state
+        .plan_run(
+            &[
+                source("done.jpg", 1, 1),
+                source("half.mov", 2, 1),
+                source("failed.jpg", 3, 1),
+                source("kept.mov", 4, 1),
+            ],
+            1,
+        )
+        .unwrap();
+    state.begin_upload("done.jpg", &in_flight(1)).unwrap();
+    state.finish_upload(&object_id(1), "drive-1").unwrap();
+    state.begin_upload("half.mov", &in_flight(2)).unwrap();
+    state.mark_file_failed("failed.jpg", "nope").unwrap();
+    state.begin_upload("kept.mov", &in_flight(4)).unwrap();
+
+    state.plan_run(&[source("kept.mov", 4, 1)], 2).unwrap();
+    state.drop_unfinished_not_seen_in(2).unwrap();
+    assert_eq!(state.file("half.mov").unwrap(), None);
+    assert_eq!(state.file("failed.jpg").unwrap(), None);
+    assert_eq!(state.object(&object_id(2)).unwrap(), None);
+    assert_eq!(state.live_temp_names().unwrap(), vec!["4.tmp".to_owned()]);
+    assert_eq!(
+        state.file("done.jpg").unwrap().unwrap().state,
+        FileState::Uploaded,
+        "uploaded files stay in the backup"
+    );
+}
+
+#[test]
+fn import_manifest_seeds_an_empty_state_without_overriding_local_rows() {
+    let remote_object = |seed: u8| ManifestObject {
+        object_id: object_id(seed),
+        blake3: format!("blake-{seed}"),
+        size: 100,
+        drive_file_id: format!("drive-{seed}"),
+        cipher_size: 300,
+        cipher_md5: format!("md5-{seed}"),
+    };
+    let mut manifest = Manifest::new(9, 0);
+    manifest.files.push(ManifestFile {
+        path: "a.jpg".to_owned(),
+        mtime_ns: 1,
+        object: remote_object(1),
+    });
+    manifest.files.push(ManifestFile {
+        path: "b.jpg".to_owned(),
+        mtime_ns: 1,
+        object: remote_object(2),
+    });
+    manifest.unreferenced.push(remote_object(3));
+
+    let state = StateStore::open_in_memory().unwrap();
+    assert!(state.is_empty().unwrap());
+    // Local knowledge: b.jpg changed since the manifest was written.
+    state.plan_run(&[source("b.jpg", 555, 2)], 1).unwrap();
+    state.import_manifest(&manifest).unwrap();
+    assert!(!state.is_empty().unwrap());
+
+    assert_eq!(state.meta("manifest_generation").unwrap().as_deref(), Some("9"));
+    assert_eq!(state.file("a.jpg").unwrap().unwrap().state, FileState::Uploaded);
+    assert_eq!(state.file("b.jpg").unwrap().unwrap().size, 555);
+    assert_eq!(state.file("b.jpg").unwrap().unwrap().state, FileState::Pending);
+    assert_eq!(state.unreferenced_objects().unwrap().len(), 2);
+
+    // Unchanged file restored on a new Mac: nothing to do.
+    assert_eq!(state.plan_run(&[source("a.jpg", 100, 1)], 2).unwrap(), vec![Plan::Skip]);
+    // Importing again is harmless.
+    state.import_manifest(&manifest).unwrap();
+    assert_eq!(state.manifest_files().unwrap().len(), 1);
+}
+
+#[test]
+fn state_survives_reopen_and_reset_clears_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("nested/state.sqlite");
+    {
+        let state = StateStore::open(&path).unwrap();
+        state
+            .plan_run(&[source("a.jpg", 100, 1)], state.begin_run().unwrap())
+            .unwrap();
+        state.begin_upload("a.jpg", &in_flight(1)).unwrap();
+        state.set_upload_offset(&object_id(1), 4096).unwrap();
+        state.set_meta("folder", "abc").unwrap();
+    }
+    let state = StateStore::open(&path).unwrap();
+    assert_eq!(
+        state.object(&object_id(1)).unwrap().unwrap().upload.unwrap().offset,
+        4096
+    );
+    assert_eq!(state.meta("folder").unwrap().as_deref(), Some("abc"));
+    assert_eq!(state.begin_run().unwrap(), 2);
+
+    state.reset().unwrap();
+    assert!(state.is_empty().unwrap());
+    assert_eq!(state.file("a.jpg").unwrap(), None);
+    assert_eq!(state.meta("folder").unwrap(), None);
+}
