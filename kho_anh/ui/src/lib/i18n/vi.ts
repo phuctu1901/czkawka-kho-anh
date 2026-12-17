@@ -255,6 +255,7 @@ export const vi = {
     aiStart: 'Bật AI',
     aiRun: 'Phân tích ảnh',
     aiRunning: 'Đang phân tích…',
+    aiPreparing: 'Đang chuẩn bị mô hình AI (chỉ lần đầu, có thể mất vài phút)…',
     aiDownloading: (done: string, total: string) => `Đang tải mô hình: ${done} / ${total}`,
     aiClip: (done: number, total: number) => `Nội dung ảnh: ${done.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')}`,
     aiFaces: (done: number, total: number) => `Khuôn mặt: ${done.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')}`,

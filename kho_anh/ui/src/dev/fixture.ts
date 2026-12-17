@@ -109,6 +109,7 @@ let ml: MlStatus = {
   facesDone: 0,
   total: rows.length,
   running: false,
+  preparing: false,
 };
 
 const byId = new Map(rows.map((r) => [r.id, r]));

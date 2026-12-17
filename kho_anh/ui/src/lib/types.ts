@@ -104,6 +104,7 @@ export interface MlStatus {
   facesDone: number;
   total: number;
   running: boolean;
+  preparing: boolean;
 }
 
 export interface EmptyTrashResult {

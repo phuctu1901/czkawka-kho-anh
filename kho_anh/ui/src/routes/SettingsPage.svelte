@@ -147,6 +147,9 @@
               <div style="width: {ml.totalBytes ? (ml.downloadedBytes / ml.totalBytes) * 100 : 0}%"></div>
             </div>
           {/if}
+          {#if ml.preparing}
+            <div class="muted small">{t.settings.aiPreparing}</div>
+          {/if}
           {#if ml.modelsReady && ml.total > 0}
             <div class="muted small">{t.settings.aiClip(ml.clipDone, ml.total)}</div>
             <div class="progress"><div style="width: {(ml.clipDone / ml.total) * 100}%"></div></div>
