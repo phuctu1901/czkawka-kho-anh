@@ -29,7 +29,7 @@ use czkawka_core::{
     helpers::messages::MessageLimit,
     tools::disk_usage::ContentDetection,
 };
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 
 pub(crate) use crate::connect_scan::{
     rows::{PlainRow, RowContent, flat_rows, grouped_rows, rows_into_model},
@@ -112,13 +112,7 @@ pub(crate) fn connect_scan_button(
             return;
         }
 
-        if active_tab == ActiveTab::PhotoOrganizer
-            && app
-                .global::<Settings>()
-                .get_photo_organizer_sub_output_folder()
-                .trim()
-                .is_empty()
-        {
+        if active_tab == ActiveTab::PhotoOrganizer && !ensure_photo_library_folder(&app) {
             finish_scan(&app, active_tab, flk!("rust_photo_organizer_no_output_folder").into());
             return;
         }
@@ -253,5 +247,26 @@ fn content_detection_from_index(index: i32) -> ContentDetection {
         0 => ContentDetection::ExtensionOnly,
         2 => ContentDetection::AllFiles,
         _ => ContentDetection::LargeFiles,
+    }
+}
+
+/// Without a chosen library folder the first scanned folder is organized in place; scanning only plans,
+/// and the folder stays visible in the tool settings before anything is moved.
+fn ensure_photo_library_folder(app: &MainWindow) -> bool {
+    let settings = app.global::<Settings>();
+    if !settings.get_photo_organizer_sub_output_folder().trim().is_empty() {
+        return true;
+    }
+    let first_scanned = settings
+        .get_included_paths_model()
+        .iter()
+        .find(|included| !included.referenced_path)
+        .map(|included| included.path);
+    match first_scanned {
+        Some(folder) => {
+            settings.set_photo_organizer_sub_output_folder(folder);
+            true
+        }
+        None => false,
     }
 }
