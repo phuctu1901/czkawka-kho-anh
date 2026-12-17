@@ -3,7 +3,8 @@ import type * as L from 'leaflet';
 import { t } from '../i18n';
 import { tileUrlTemplate } from '../api';
 
-export const TILE_URL = tileUrlTemplate();
+/** Resolved on use, not at import: the Tauri bridge (or the dev fixture) must be in place first. */
+export const tileUrl = () => tileUrlTemplate();
 export const TILE_ATTRIBUTION = `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">${t.map.attribution}</a>`;
 
 export type Leaflet = typeof L;

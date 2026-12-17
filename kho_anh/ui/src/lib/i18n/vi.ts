@@ -12,6 +12,8 @@ export const vi = {
     favorites: 'Yêu thích',
     albums: 'Album',
     trash: 'Thùng rác',
+    iphone: 'iPhone',
+    backup: 'Sao lưu',
     settings: 'Cài đặt',
     library: 'Thư viện',
   },
@@ -221,6 +223,192 @@ export const vi = {
     lens: 'Ống kính',
     trashedAt: (d: string) => `Đã xoá lúc ${d}`,
     megapixels: (mp: string) => `${mp} MP`,
+    backupState: {
+      none: 'Chưa sao lưu',
+      pending: 'Chờ sao lưu',
+      uploaded: 'Đã sao lưu',
+      failed: 'Sao lưu lỗi',
+    },
+  },
+
+  phone: {
+    title: 'Nhập từ iPhone',
+    loadError: 'Không đọc được danh sách thiết bị',
+    noDevice: 'Chưa thấy iPhone nào',
+    noDeviceSteps: [
+      'Cắm iPhone vào máy Mac bằng cáp',
+      'Mở khoá iPhone',
+      'Bấm "Tin cậy" khi iPhone hỏi "Tin cậy máy tính này?"',
+    ],
+    noDeviceHint: 'Kho Ảnh tự nhận ra iPhone ngay khi cắm vào, không cần bấm gì thêm.',
+    chooseDevice: 'Chọn thiết bị',
+    locked: 'iPhone đang khoá',
+    lockedHint:
+      'Mở khoá iPhone bằng Face ID hoặc mật mã và giữ màn hình sáng. Kho Ảnh sẽ tự đọc tiếp ngay sau đó.',
+    notReady: 'Đang chờ iPhone cho phép',
+    notReadyHint:
+      'Nếu iPhone hỏi "Tin cậy máy tính này?", hãy bấm Tin cậy rồi nhập mật mã. ' +
+      'Với thư viện lớn, đọc danh sách ảnh có thể mất vài phút.',
+    onDevice: (n: number) => `${n.toLocaleString('vi-VN')} ảnh và video trên máy`,
+    planning: 'Đang so với thư viện để tìm ảnh mới…',
+    planError: 'Không đọc được ảnh trên iPhone',
+    newItems: (n: number, size: string) => `${n.toLocaleString('vi-VN')} ảnh và video mới (${size})`,
+    nothingNew: 'Không có ảnh mới',
+    nothingNewHint: 'Mọi ảnh và video trên iPhone này đã có trong thư viện.',
+    alreadyInLibrary: (n: number) => `${n.toLocaleString('vi-VN')} đã có trong thư viện`,
+    destination: 'Chép vào',
+    changeDestination: 'Đổi thư mục',
+    useDefault: 'Về mặc định',
+    destinationDialog: 'Chọn thư mục để chép ảnh từ iPhone',
+    free: (size: string) => `Còn trống ${size}`,
+    spaceTight: (need: string, free: string) =>
+      `Lần nhập này cần ${need}, ổ đích chỉ còn ${free}. Nhập xong ổ sẽ gần đầy.`,
+    spaceShort: (need: string, free: string) =>
+      `Không đủ chỗ: cần ${need} nhưng ổ đích chỉ còn ${free}. Hãy đổi sang thư mục trên ổ khác hoặc dọn bớt ổ này.`,
+    importButton: (n: number) => `Nhập ${n.toLocaleString('vi-VN')} mục`,
+    neverDeletes: 'Kho Ảnh không bao giờ xoá hay sửa ảnh trên iPhone.',
+    stage: {
+      idle: 'Đang chờ',
+      listing: 'Đang đọc danh sách ảnh trên iPhone',
+      copying: 'Đang chép ảnh',
+      verifying: 'Đang kiểm tra bản chép',
+      indexing: 'Đang thêm vào thư viện',
+    },
+    progress: (done: number, total: number) =>
+      `${done.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} mục`,
+    keepConnected: 'Giữ iPhone cắm cáp và mở khoá cho đến khi nhập xong.',
+    cancel: 'Dừng nhập',
+    cancelling: 'Đang dừng…',
+    doneTitle: 'Nhập xong',
+    doneWithErrors: 'Nhập xong, có mục bị lỗi',
+    stoppedTitle: 'Lần nhập đã dừng giữa chừng',
+    processed: (done: number, total: number, size: string) =>
+      `Đã xử lý ${done.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} mục (${size}).`,
+    errorCount: (n: number) => `${n.toLocaleString('vi-VN')} mục bị lỗi`,
+    viewImported: 'Xem ảnh vừa nhập',
+    dismiss: 'Xong',
+    history: 'Các lần nhập trước',
+    historyEmpty: 'Chưa có lần nhập nào.',
+    historyItem: (n: number, size: string) => `${n.toLocaleString('vi-VN')} tệp · ${size}`,
+    undo: 'Hoàn tác',
+    undone: 'Đã hoàn tác',
+    undoTitle: 'Hoàn tác lần nhập này?',
+    undoBody: (n: number, device: string, date: string) =>
+      `${n.toLocaleString('vi-VN')} tệp đã nhập từ "${device}" lúc ${date} sẽ được chuyển vào Thùng rác của macOS ` +
+      'và gỡ khỏi Kho Ảnh. Ảnh trên iPhone không bị đụng tới. ' +
+      'Bạn vẫn lấy lại được tệp trong Thùng rác của macOS cho đến khi dọn Thùng rác ở đó.',
+    undoDone: (n: number) => `Đã chuyển ${n.toLocaleString('vi-VN')} tệp vào Thùng rác của macOS`,
+  },
+
+  backup: {
+    title: 'Sao lưu lên Google Drive',
+    intro:
+      'Ảnh được mã hoá ngay trên máy Mac rồi mới tải lên. Google chỉ thấy dữ liệu đã mã hoá, kể cả tên tệp.',
+    loadError: 'Không đọc được trạng thái sao lưu',
+    change: 'Đổi',
+    done: 'Xong',
+
+    clientTitle: 'Kết nối Google của riêng bạn',
+    clientBody:
+      'Google yêu cầu mỗi ứng dụng có một "OAuth client". Bạn tự tạo client trong Google Cloud của mình ' +
+      'để việc sao lưu không phụ thuộc bên thứ ba. Kho Ảnh chỉ xin quyền thấy những tệp do chính nó tạo ra trên Drive.',
+    clientSet: 'Đã lưu OAuth client. Client secret nằm trong Keychain của macOS.',
+    clientId: 'Client ID',
+    clientSecret: 'Client secret',
+    clientSecretHint: 'Client secret được cất vào Keychain và không bao giờ hiện lại ở đây.',
+    clientSave: 'Lưu',
+    clientSaved: 'Đã lưu OAuth client',
+    guideSummary: 'Hướng dẫn tạo OAuth client (khoảng 10 phút)',
+    guideSteps: [
+      'Mở console.cloud.google.com bằng tài khoản Google sẽ chứa bản sao lưu, rồi tạo một dự án mới (đặt tên tuỳ ý).',
+      'Vào "APIs & Services" → "Library", tìm "Google Drive API" và bấm "Enable".',
+      'Vào "OAuth consent screen": chọn loại người dùng "External", điền tên ứng dụng và e-mail của bạn, ' +
+        'sau đó bấm "Publish app" để chuyển sang "In production". Nếu để ở "Testing", Google bắt đăng nhập lại sau mỗi 7 ngày.',
+      'Vào "Credentials" → "Create credentials" → "OAuth client ID" và chọn loại ứng dụng "Desktop app".',
+      'Sao chép "Client ID" và "Client secret" vừa tạo rồi dán vào hai ô bên dưới.',
+    ],
+
+    signInTitle: 'Đăng nhập Google',
+    signInBody: 'Kho Ảnh mở trình duyệt để bạn đăng nhập và cho phép lưu tệp vào Google Drive.',
+    signIn: 'Đăng nhập bằng Google',
+    signingIn: 'Đang chờ bạn đăng nhập trong trình duyệt…',
+    signedInAs: (email: string) => `Đã đăng nhập: ${email}`,
+    signOut: 'Đăng xuất',
+    signedOut: 'Đã đăng xuất khỏi Google',
+    driveUsage: (used: string, limit: string) => `Drive đã dùng ${used} / ${limit}`,
+    driveUnlimited: (used: string) => `Drive đã dùng ${used}`,
+
+    keyTitle: 'Khoá mã hoá',
+    keyBody:
+      'Khoá được sinh ngẫu nhiên và cất trong Keychain của máy Mac này. ' +
+      'Khi tạo khoá, bạn nhận một mã khôi phục để giải mã bản sao lưu trên máy khác.',
+    keySet: 'Khoá mã hoá đang nằm trong Keychain của máy Mac này.',
+    createKey: 'Tạo khoá mã hoá',
+    haveCode: 'Tôi đã có mã khôi phục',
+    importHint: 'Dán mã khôi phục bạn đã cất khi tạo khoá lần trước.',
+    importPlaceholder: 'Mã khôi phục',
+    importKey: 'Dùng mã này',
+    keyImported: 'Đã nhập khoá từ mã khôi phục',
+
+    recoveryTitle: 'Mã khôi phục của bạn',
+    recoveryOnce: 'Mã này chỉ hiện một lần duy nhất. Hãy cất nó ở nơi khác ngoài máy Mac này, ví dụ trình quản lý mật khẩu.',
+    recoveryWarning:
+      'Nếu mất cả Keychain của máy Mac này lẫn mã khôi phục, không ai giải mã được bản sao lưu nữa, ' +
+      'kể cả Google và người làm ra Kho Ảnh.',
+    recoveryCopy: 'Sao chép',
+    recoveryCopied: 'Đã sao chép mã khôi phục',
+    copyFailed: 'Không sao chép được. Hãy bôi đen mã rồi sao chép bằng tay.',
+    recoveryAck: 'Tôi đã cất mã khôi phục ở nơi an toàn',
+
+    dashboard: 'Tình trạng sao lưu',
+    stage: {
+      idle: 'Đang nghỉ',
+      encrypting: 'Đang mã hoá',
+      uploading: 'Đang tải lên',
+      verifying: 'Đang kiểm tra bản đã tải',
+      index: 'Đang tải chỉ mục lên',
+    },
+    allDone: 'Mọi tệp đã được sao lưu',
+    summary: (uploaded: number, total: number) =>
+      `Đã sao lưu ${uploaded.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} tệp`,
+    uploaded: 'Đã tải lên',
+    pending: 'Đang chờ',
+    failed: 'Lỗi',
+    bytes: 'Dung lượng',
+    bytesOf: (done: string, total: string) => `${done} / ${total}`,
+    speed: 'Tốc độ',
+    perSecond: (size: string) => `${size}/giây`,
+    currentFile: 'Đang xử lý',
+    lastBackup: (d: string) => `Lần sao lưu gần nhất: ${d}`,
+    neverBackedUp: 'Chưa sao lưu lần nào',
+    lastError: 'Lỗi gần nhất',
+    start: 'Bắt đầu sao lưu',
+    stop: 'Dừng',
+    autoBackup: 'Tự động sao lưu',
+    autoBackupHint: 'Tự tải ảnh mới lên khi thư viện có thay đổi.',
+    limit: 'Giới hạn băng thông',
+    limitHint: 'Để mạng không bị chậm khi đang sao lưu.',
+    limitUnit: 'Kbps',
+    appendOnly: 'Sao lưu chỉ thêm, không tự xoá trên Drive. Xoá ảnh trong Kho Ảnh không xoá bản đã sao lưu.',
+    quotaWarning: (need: string, free: string) =>
+      `Còn ${need} cần tải lên nhưng Google Drive chỉ còn trống ${free}. Hãy nâng gói dung lượng trước khi sao lưu hết.`,
+    folder: (name: string) => `Thư mục trên Drive: ${name}`,
+
+    restore: 'Khôi phục từ Drive',
+    restoreBody:
+      'Tải toàn bộ bản sao lưu về và giải mã vào một thư mục bạn chọn. Thư viện hiện tại không bị thay đổi.',
+    restoreTarget: 'Khôi phục vào',
+    restoreNoTarget: 'Chưa chọn thư mục',
+    restoreChoose: 'Chọn thư mục',
+    restoreDialog: 'Chọn thư mục để khôi phục ảnh',
+    restoreAll: 'Khôi phục toàn bộ',
+    restoreRunning: 'Đang khôi phục',
+    restoreStop: 'Dừng khôi phục',
+    restoreProgress: (done: number, total: number) =>
+      `${done.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} tệp`,
+    restoreDone: 'Khôi phục xong',
+    restoreStopped: 'Khôi phục đã dừng giữa chừng',
+    restoreErrors: (n: number) => `${n.toLocaleString('vi-VN')} tệp bị lỗi`,
   },
 
   settings: {

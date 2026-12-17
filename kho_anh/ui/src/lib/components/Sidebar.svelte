@@ -2,6 +2,10 @@
   import {
     mdiAccountMultiple,
     mdiAccountMultipleOutline,
+    mdiCellphone,
+    mdiCellphoneArrowDown,
+    mdiCloudLock,
+    mdiCloudLockOutline,
     mdiCog,
     mdiCogOutline,
     mdiCompass,
@@ -31,6 +35,8 @@
     { id: 'albums', label: t.nav.albums, icon: mdiImageAlbum, active: mdiImageAlbum },
     { id: 'trash', label: t.nav.trash, icon: mdiTrashCanOutline, active: mdiTrashCan },
     { divider: '' },
+    { id: 'iphone', label: t.nav.iphone, icon: mdiCellphone, active: mdiCellphoneArrowDown },
+    { id: 'backup', label: t.nav.backup, icon: mdiCloudLockOutline, active: mdiCloudLock },
     { id: 'settings', label: t.nav.settings, icon: mdiCogOutline, active: mdiCog },
   ] as const;
 

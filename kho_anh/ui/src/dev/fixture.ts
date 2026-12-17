@@ -13,6 +13,7 @@ import type {
   Person,
   TimelineBucket,
 } from '../lib/types';
+import { phoneBackupHandlers } from './fixture-phone-backup';
 import { fixtureDims, fixtureIsVideo, rand } from './fixture-shared';
 
 const TARGET = 24000;
@@ -159,6 +160,7 @@ function detail(id: number): AssetDetail {
     trashedAt: r.trashedAt,
     albums: albums.filter((a) => a.ids.has(id)).map((a) => ({ id: a.id, name: a.name })),
     people: r.people.map((p) => ({ id: p, name: people[p - 1].name, faceId: 5000 + p - 1 })),
+    backupState: (['uploaded', 'uploaded', 'pending', 'failed', 'none'] as const)[Math.floor(rand(id, 32) * 5)],
   };
 }
 
@@ -275,6 +277,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
   },
   reveal_in_finder: () => null,
   'plugin:dialog|open': () => '/Users/demo/Pictures',
+  ...phoneBackupHandlers,
 };
 
 mockIPC(

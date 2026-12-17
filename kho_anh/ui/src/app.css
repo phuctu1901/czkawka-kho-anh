@@ -12,6 +12,10 @@
   --border: #e2e3ea;
   --danger: #c62828;
   --danger-soft: rgba(198, 40, 40, 0.1);
+  --warn: #8a5300;
+  --warn-soft: rgba(230, 150, 0, 0.16);
+  --ok: #2e7d32;
+  --ok-soft: rgba(46, 125, 50, 0.12);
   --tile-bg: #e7e8ee;
   --overlay: rgba(0, 0, 0, 0.45);
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
@@ -37,6 +41,10 @@
   --border: #2c2d31;
   --danger: #ff8a80;
   --danger-soft: rgba(255, 138, 128, 0.14);
+  --warn: #ffcc80;
+  --warn-soft: rgba(255, 204, 128, 0.14);
+  --ok: #a5d6a7;
+  --ok-soft: rgba(165, 214, 167, 0.14);
   --tile-bg: #1d1e22;
   --overlay: rgba(0, 0, 0, 0.6);
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
@@ -239,6 +247,94 @@ img {
   height: 100%;
   background: var(--primary);
   transition: width 0.3s;
+}
+
+/* ---- card pages (iPhone import, backup) ---- */
+
+.card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 760px;
+}
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.small {
+  font-size: 13px;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-muted);
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.notice.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.notice.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.notice.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pill.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.pill.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.pill.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.error-list {
+  margin: 8px 0 0;
+  padding: 0 0 0 18px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 13px;
+  color: var(--fg-muted);
+  -webkit-user-select: text;
+  user-select: text;
+}
+details > summary {
+  cursor: pointer;
+  font-weight: 600;
 }
 
 .spinner {

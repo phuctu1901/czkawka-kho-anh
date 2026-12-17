@@ -12,8 +12,10 @@
   import AssetViewer from './lib/viewer/AssetViewer.svelte';
   import AlbumPage from './routes/AlbumPage.svelte';
   import AlbumsPage from './routes/AlbumsPage.svelte';
+  import BackupPage from './routes/BackupPage.svelte';
   import ExplorePage from './routes/ExplorePage.svelte';
   import FavoritesPage from './routes/FavoritesPage.svelte';
+  import IPhonePage from './routes/IPhonePage.svelte';
   import MapPage from './routes/MapPage.svelte';
   import PeoplePage from './routes/PeoplePage.svelte';
   import PersonPage from './routes/PersonPage.svelte';
@@ -73,6 +75,10 @@
           {/if}
         {:else if section === 'trash'}
           <TrashPage />
+        {:else if section === 'iphone'}
+          <IPhonePage />
+        {:else if section === 'backup'}
+          <BackupPage />
         {:else if section === 'settings'}
           <SettingsPage />
         {:else}

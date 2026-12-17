@@ -6,7 +6,7 @@
   import { t } from '../lib/i18n';
   import {
     TILE_ATTRIBUTION,
-    TILE_URL,
+    tileUrl,
     loadLeaflet,
     loadMarkerCluster,
     type ClusterLike,
@@ -37,7 +37,7 @@
       if (cancelled) return;
       if (!map) {
         map = L.map(container, { worldCopyJump: true, minZoom: 2 }).setView([16, 106], 5);
-        L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map);
+        L.tileLayer(tileUrl(), { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map);
         map.attributionControl.setPrefix(false);
       }
       if (cluster) map.removeLayer(cluster);

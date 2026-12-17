@@ -4,6 +4,10 @@
     mdiCameraIris,
     mdiCameraOutline,
     mdiClose,
+    mdiCloudAlertOutline,
+    mdiCloudCheckOutline,
+    mdiCloudClockOutline,
+    mdiCloudOffOutline,
     mdiDeleteClockOutline,
     mdiImageAlbum,
     mdiImageOutline,
@@ -23,6 +27,13 @@
     onclose,
     onnavigate,
   }: { detail: AssetDetail | null; onclose: () => void; onnavigate: () => void } = $props();
+
+  const backupBadge = {
+    none: { icon: mdiCloudOffOutline, tone: '' },
+    pending: { icon: mdiCloudClockOutline, tone: 'warn' },
+    uploaded: { icon: mdiCloudCheckOutline, tone: 'ok' },
+    failed: { icon: mdiCloudAlertOutline, tone: 'danger' },
+  } as const;
 
   const when = $derived(detail ? formatDateTime(detail.takenAt) : null);
   const camera = $derived(detail ? [detail.make, detail.model].filter(Boolean).join(' ') : '');
@@ -92,6 +103,12 @@
           <div class="primary break selectable">{detail.fileName}</div>
           <div class="secondary">{dims}</div>
           <div class="secondary path selectable" title={detail.path}>{detail.path}</div>
+          {#if detail.backupState}
+            {@const badge = backupBadge[detail.backupState]}
+            <span class="pill backup {badge.tone}">
+              <Icon path={badge.icon} size={14} />{t.info.backupState[detail.backupState]}
+            </span>
+          {/if}
         </div>
       </div>
 
@@ -220,6 +237,9 @@
     word-break: break-all;
     font-size: 12px;
     margin-top: 2px;
+  }
+  .backup {
+    margin-top: 8px;
   }
   .people {
     display: flex;

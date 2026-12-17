@@ -6,14 +6,23 @@ import type {
   AssetDetail,
   AssetFilter,
   AssetSummary,
+  BackupConfig,
+  BackupOptions,
+  BackupStatus,
   EmptyTrashResult,
+  ImportPlan,
+  ImportRecord,
+  ImportStatus,
   IndexStatus,
   MapPoint,
   MediaKind,
   Memory,
   MlStatus,
   Person,
+  PhoneDevice,
+  RestoreStatus,
   TimelineBucket,
+  UndoImportResult,
 } from './types';
 
 export const api = {
@@ -56,6 +65,36 @@ export const api = {
   mlStatus: () => invoke<MlStatus>('ml_status'),
   startMl: () => invoke<void>('start_ml'),
   revealInFinder: (id: number) => invoke<void>('reveal_in_finder', { id }),
+
+  phoneDevices: () => invoke<PhoneDevice[]>('phone_devices'),
+  /** `destination: null` = the first library root. */
+  phonePlanImport: (deviceId: string, destination: string | null) =>
+    invoke<ImportPlan>('phone_plan_import', { deviceId, destination }),
+  phoneStartImport: (deviceId: string, destination: string | null) =>
+    invoke<void>('phone_start_import', { deviceId, destination }),
+  phoneCancelImport: () => invoke<void>('phone_cancel_import'),
+  importStatus: () => invoke<ImportStatus>('import_status'),
+  importHistory: () => invoke<ImportRecord[]>('import_history'),
+  /** Moves that import's files to the macOS Trash and removes them from the index. */
+  undoImport: (id: number) => invoke<UndoImportResult>('undo_import', { id }),
+
+  backupConfig: () => invoke<BackupConfig>('backup_config'),
+  backupSetClient: (clientId: string, clientSecret: string) =>
+    invoke<void>('backup_set_client', { clientId, clientSecret }),
+  /** Opens the browser; resolves with the account e-mail once the user has signed in. */
+  backupSignIn: () => invoke<string>('backup_sign_in'),
+  backupSignOut: () => invoke<void>('backup_sign_out'),
+  /** Resolves with the recovery code, which the backend returns only this once. */
+  backupCreateKey: () => invoke<string>('backup_create_key'),
+  backupImportKey: (recoveryCode: string) => invoke<void>('backup_import_key', { recoveryCode }),
+  backupSetOptions: (o: BackupOptions) => invoke<void>('backup_set_options', { ...o }),
+  backupStart: () => invoke<void>('backup_start'),
+  backupStop: () => invoke<void>('backup_stop'),
+  backupStatus: () => invoke<BackupStatus>('backup_status'),
+  /** `ids: null` = everything in the remote index. */
+  restoreStart: (target: string, ids: number[] | null) => invoke<void>('restore_start', { target, ids }),
+  restoreStatus: () => invoke<RestoreStatus>('restore_status'),
+  restoreStop: () => invoke<void>('restore_stop'),
 };
 
 export const events = {
@@ -63,6 +102,14 @@ export const events = {
     listen<IndexStatus>('index-status', (e) => cb(e.payload)),
   onMlStatus: (cb: (s: MlStatus) => void): Promise<UnlistenFn> =>
     listen<MlStatus>('ml-status', (e) => cb(e.payload)),
+  onPhoneDevices: (cb: (d: PhoneDevice[]) => void): Promise<UnlistenFn> =>
+    listen<PhoneDevice[]>('phone-devices', (e) => cb(e.payload)),
+  onImportStatus: (cb: (s: ImportStatus) => void): Promise<UnlistenFn> =>
+    listen<ImportStatus>('import-status', (e) => cb(e.payload)),
+  onBackupStatus: (cb: (s: BackupStatus) => void): Promise<UnlistenFn> =>
+    listen<BackupStatus>('backup-status', (e) => cb(e.payload)),
+  onRestoreStatus: (cb: (s: RestoreStatus) => void): Promise<UnlistenFn> =>
+    listen<RestoreStatus>('restore-status', (e) => cb(e.payload)),
 };
 
 let mediaBase: string | null = null;

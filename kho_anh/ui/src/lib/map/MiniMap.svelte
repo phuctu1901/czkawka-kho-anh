@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { TILE_ATTRIBUTION, TILE_URL, loadLeaflet } from './leaflet';
+  import { TILE_ATTRIBUTION, tileUrl, loadLeaflet } from './leaflet';
 
   let { lat, lon }: { lat: number; lon: number } = $props();
   let el: HTMLDivElement | undefined = $state();
@@ -13,7 +13,7 @@
     loadLeaflet().then((L) => {
       if (cancelled) return;
       map = L.map(container, { zoomControl: false, attributionControl: true }).setView(pos, 13);
-      L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map);
+      L.tileLayer(tileUrl(), { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map);
       L.circleMarker(pos, {
         radius: 8,
         color: '#fff',
