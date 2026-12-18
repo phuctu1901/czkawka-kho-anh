@@ -13,6 +13,7 @@ import type {
   Person,
   TimelineBucket,
 } from '../lib/types';
+import { cleanupHandlers } from './fixture-cleanup';
 import { phoneBackupHandlers } from './fixture-phone-backup';
 import { fixtureDims, fixtureIsVideo, rand } from './fixture-shared';
 
@@ -278,6 +279,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
   reveal_in_finder: () => null,
   'plugin:dialog|open': () => '/Users/demo/Pictures',
   ...phoneBackupHandlers,
+  ...cleanupHandlers((id) => (byId.get(id) && !byId.get(id)!.trashedAt ? detail(id) : null)),
 };
 
 mockIPC(

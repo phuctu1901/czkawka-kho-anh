@@ -9,7 +9,11 @@ import type {
   BackupConfig,
   BackupOptions,
   BackupStatus,
+  BrokenItemsPage,
+  CleanupStatus,
+  DuplicateGroupsPage,
   EmptyTrashResult,
+  GroupTool,
   ImportPlan,
   ImportRecord,
   ImportStatus,
@@ -18,9 +22,17 @@ import type {
   MediaKind,
   Memory,
   MlStatus,
+  OrganizeItem,
+  OrganizeOptions,
+  OrganizePlan,
+  OrganizeRecord,
+  OrganizeUndoResult,
   Person,
   PhoneDevice,
   RestoreStatus,
+  ScanTool,
+  Similarity,
+  SimilarGroupsPage,
   TimelineBucket,
   UndoImportResult,
 } from './types';
@@ -95,6 +107,29 @@ export const api = {
   restoreStart: (target: string, ids: number[] | null) => invoke<void>('restore_start', { target, ids }),
   restoreStatus: () => invoke<RestoreStatus>('restore_status'),
   restoreStop: () => invoke<void>('restore_stop'),
+
+  /** Scans the index; progress arrives as `cleanup-status`. `similarity` only applies to `similar`. */
+  cleanupStart: (tool: ScanTool, options?: { similarity?: Similarity }) =>
+    invoke<void>('cleanup_start', { tool, options }),
+  cleanupStop: () => invoke<void>('cleanup_stop'),
+  cleanupStatus: () => invoke<CleanupStatus>('cleanup_status'),
+  /** Biggest waste first. */
+  duplicateGroups: (offset: number, limit: number) =>
+    invoke<DuplicateGroupsPage>('duplicate_groups', { offset, limit }),
+  similarGroups: (offset: number, limit: number) =>
+    invoke<SimilarGroupsPage>('similar_groups', { offset, limit }),
+  brokenItems: (offset: number, limit: number) =>
+    invoke<BrokenItemsPage>('broken_items', { offset, limit }),
+  /** Ids of every asset except the suggested keep in each group. */
+  cleanupSelectExtras: (tool: GroupTool) => invoke<number[]>('cleanup_select_extras', { tool }),
+  /** Computed from the index; touches no file. */
+  organizePlan: (options: OrganizeOptions) => invoke<OrganizePlan>('organize_plan', { options }),
+  organizePlanItems: (offset: number, limit: number) =>
+    invoke<OrganizeItem[]>('organize_plan_items', { offset, limit }),
+  /** Applies the last plan; progress arrives as `cleanup-status` with tool `organize`. */
+  organizeApply: () => invoke<void>('organize_apply'),
+  organizeHistory: () => invoke<OrganizeRecord[]>('organize_history'),
+  organizeUndo: (id: number) => invoke<OrganizeUndoResult>('organize_undo', { id }),
 };
 
 export const events = {
@@ -110,6 +145,8 @@ export const events = {
     listen<BackupStatus>('backup-status', (e) => cb(e.payload)),
   onRestoreStatus: (cb: (s: RestoreStatus) => void): Promise<UnlistenFn> =>
     listen<RestoreStatus>('restore-status', (e) => cb(e.payload)),
+  onCleanupStatus: (cb: (s: CleanupStatus) => void): Promise<UnlistenFn> =>
+    listen<CleanupStatus>('cleanup-status', (e) => cb(e.payload)),
 };
 
 let mediaBase: string | null = null;

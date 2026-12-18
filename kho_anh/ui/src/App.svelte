@@ -13,6 +13,9 @@
   import AlbumPage from './routes/AlbumPage.svelte';
   import AlbumsPage from './routes/AlbumsPage.svelte';
   import BackupPage from './routes/BackupPage.svelte';
+  import BrokenPage from './routes/cleanup/BrokenPage.svelte';
+  import GroupsPage from './routes/cleanup/GroupsPage.svelte';
+  import OrganizePage from './routes/cleanup/OrganizePage.svelte';
   import ExplorePage from './routes/ExplorePage.svelte';
   import FavoritesPage from './routes/FavoritesPage.svelte';
   import IPhonePage from './routes/IPhonePage.svelte';
@@ -30,6 +33,7 @@
 
   const section = $derived(router.segments[0]);
   const sub = $derived(router.segments[1] ? Number(router.segments[1]) : null);
+  const cleanupTool = $derived(router.segments[1]);
 
   // A selection belongs to the view it was made in.
   $effect(() => {
@@ -75,6 +79,16 @@
           {/if}
         {:else if section === 'trash'}
           <TrashPage />
+        {:else if section === 'cleanup'}
+          {#if cleanupTool === 'similar'}
+            <GroupsPage tool="similar" />
+          {:else if cleanupTool === 'broken'}
+            <BrokenPage />
+          {:else if cleanupTool === 'organize'}
+            <OrganizePage />
+          {:else}
+            <GroupsPage tool="duplicates" />
+          {/if}
         {:else if section === 'iphone'}
           <IPhonePage />
         {:else if section === 'backup'}
