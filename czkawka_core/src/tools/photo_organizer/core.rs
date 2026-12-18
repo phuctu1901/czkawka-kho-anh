@@ -140,7 +140,8 @@ impl PhotoOrganizer {
     }
 }
 
-pub(crate) fn target_folder(params: &PhotoOrganizerParameters, taken: Option<TakenDate>) -> PathBuf {
+/// Dated folder of a file under the output folder, or the undated folder when no date is known.
+pub fn target_folder(params: &PhotoOrganizerParameters, taken: Option<TakenDate>) -> PathBuf {
     let Some(date) = taken else {
         return params.output_folder.join(&params.undated_folder_name);
     };
@@ -182,7 +183,8 @@ fn resolve_target(
     }
 }
 
-pub(crate) fn numbered(path: &Path, counter: u32) -> PathBuf {
+/// `name (counter).ext` next to `path`.
+pub fn numbered(path: &Path, counter: u32) -> PathBuf {
     let stem = path.file_stem().map_or_default(|s| s.to_string_lossy().to_string());
     let name = match path.extension() {
         Some(extension) => format!("{stem} ({counter}).{}", extension.to_string_lossy()),

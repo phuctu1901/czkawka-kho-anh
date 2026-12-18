@@ -38,7 +38,7 @@ impl GoodCopyMatch {
 const COPY_SUFFIXES: &[&str] = &[" - copy", " copy", "-copy", "_copy", " - bản sao"];
 
 /// Lowercase stem without copy suffixes and `(n)` counters, so `IMG_1 - Copy (2).JPG` and `img_1.jpg` match.
-pub(crate) fn normalized_stem(path: &Path) -> Option<String> {
+pub fn normalized_stem(path: &Path) -> Option<String> {
     let mut stem = path.file_stem()?.to_str()?.trim().to_lowercase();
     loop {
         let before = stem.len();
@@ -91,7 +91,7 @@ struct Candidate<'a> {
 }
 
 /// Fills `good_copy` of every broken image in `entries`, which must hold all checked files, broken and readable.
-pub(crate) fn assign_good_copies(entries: &mut [BrokenEntry]) {
+pub fn assign_good_copies(entries: &mut [BrokenEntry]) {
     let readable: Vec<Candidate<'_>> = entries
         .iter()
         .filter(|entry| is_image_entry(entry) && !is_broken_image(entry))

@@ -553,6 +553,20 @@ impl SimilarImages {
         }
     }
 
+    /// Groups images whose perceptual hashes were computed elsewhere (`hashes` filled in, made with the hash
+    /// size of the parameters), without scanning folders or touching the cache. Results are read with
+    /// [`SimilarImages::get_similar_images`]; `path` only has to identify the image.
+    pub fn group_hashed_images(
+        &mut self,
+        entries: Vec<ImagesEntry>,
+        stop_flag: &Arc<AtomicBool>,
+    ) -> WorkContinueStatus {
+        for entry in entries {
+            self.add_hashes_to_map(entry);
+        }
+        self.find_similar_hashes(stop_flag, None)
+    }
+
     #[fun_time(message = "find_similar_hashes", level = "debug")]
     pub(crate) fn find_similar_hashes(
         &mut self,

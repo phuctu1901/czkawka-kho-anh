@@ -57,6 +57,18 @@ pub fn organize_files(
     output_folder: &Path,
     stop_flag: &Arc<AtomicBool>,
 ) -> OrganizeReport {
+    organize_files_with(transfers, mode, output_folder, stop_flag, &mut |_| {})
+}
+
+/// [`organize_files`] that calls `on_done` after each transfer is finished and journaled, so a caller that
+/// tracks files elsewhere (an index) can follow every move as it happens.
+pub fn organize_files_with(
+    transfers: &[Transfer],
+    mode: TransferMode,
+    output_folder: &Path,
+    stop_flag: &Arc<AtomicBool>,
+    on_done: &mut dyn FnMut(&Transfer),
+) -> OrganizeReport {
     let mut report = OrganizeReport::default();
     let journal_path = new_journal_path(output_folder);
     let mut journal = match open_journal(&journal_path) {
@@ -86,6 +98,7 @@ pub fn organize_files(
                 if let Err(e) = append_line(&mut journal, &line) {
                     report.errors.push(format!("Cannot write journal: {e}"));
                 }
+                on_done(transfer);
             }
             Err(e) => report.errors.push(e),
         }
@@ -104,6 +117,11 @@ pub fn organize_files(
 /// Reverts a journal from the last file to the first. A file changed or missing since the run is left alone and
 /// reported. When everything is reverted the journal is renamed so it is not offered again.
 pub fn undo_journal(journal_path: &Path) -> OrganizeReport {
+    undo_journal_with(journal_path, &mut |_| {})
+}
+
+/// [`undo_journal`] that calls `on_reverted` with each journal entry right after it is reverted.
+pub fn undo_journal_with(journal_path: &Path, on_reverted: &mut dyn FnMut(&Transfer)) -> OrganizeReport {
     let mut report = OrganizeReport::default();
     let lines = match read_journal(journal_path) {
         Ok(lines) => lines,
@@ -128,6 +146,10 @@ pub fn undo_journal(journal_path: &Path) -> OrganizeReport {
                 if let Some(output_folder) = output_folder {
                     remove_empty_folders_up_to(&line.target, output_folder);
                 }
+                on_reverted(&Transfer {
+                    source: line.source.clone(),
+                    target: line.target.clone(),
+                });
             }
             Err(e) => report.errors.push(e),
         }
