@@ -10,7 +10,9 @@ use std::{
 use crate::{library::NotFound, media::MediaCache};
 
 const TILE_SERVER: &str = "https://tile.openstreetmap.org";
-const USER_AGENT: &str = "KhoAnh/0.1 (personal offline photo viewer)";
+/// OpenStreetMap answers a "403 Access blocked" picture (with HTTP 200) to identifiers it dislikes; one that
+/// mentioned offline use was blocked, so tiles cached under the old folder name are abandoned too.
+const USER_AGENT: &str = "kho-anh-desktop/0.1 (macOS photo library app)";
 const MAX_ZOOM: u32 = 19;
 /// Tiles older than this are fetched again when online; the old copy is served when the fetch fails.
 const REFRESH_AFTER: Duration = Duration::from_hours(720);
@@ -40,7 +42,7 @@ impl TileProxy {
             .build()
             .map_err(|e| e.to_string())?;
         Ok(Self {
-            dir: cache_dir.join("tiles"),
+            dir: cache_dir.join("map-tiles"),
             agent,
             downloads,
         })
