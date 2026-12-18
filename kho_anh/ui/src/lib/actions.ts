@@ -5,6 +5,7 @@ import { emitChange } from './stores/changes';
 import { confirmDialog, pickAlbum } from './stores/dialogs.svelte';
 import { selection } from './stores/selection.svelte';
 import { toasts } from './stores/toasts.svelte';
+import type { ScanTool } from './types';
 
 async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
   try {
@@ -28,6 +29,17 @@ export async function setFavorite(ids: number[], favorite: boolean): Promise<boo
 export async function trash(ids: number[]): Promise<boolean> {
   if (!ids.length) return false;
   const ok = await run(() => api.trashAssets(ids).then(() => true));
+  if (!ok) return false;
+  selection.remove(ids);
+  emitChange({ type: 'trashed', ids });
+  toasts.show(t.toast.trashed(ids.length));
+  return true;
+}
+
+/** Trash from a cleanup page: the backend refuses to empty a duplicate or similar group. */
+export async function cleanupTrash(tool: ScanTool, ids: number[]): Promise<boolean> {
+  if (!ids.length) return false;
+  const ok = await run(() => api.cleanupTrash(tool, ids).then(() => true));
   if (!ok) return false;
   selection.remove(ids);
   emitChange({ type: 'trashed', ids });

@@ -182,6 +182,8 @@ pub enum IndexStage {
 #[serde(rename_all = "camelCase")]
 pub struct IndexStatus {
     pub roots: Vec<String>,
+    /// Roots that cannot be reached now (drive unplugged).
+    pub offline_roots: Vec<String>,
     pub running: bool,
     pub stage: IndexStage,
     pub done: u64,

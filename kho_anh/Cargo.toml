@@ -23,6 +23,7 @@ czkawka_core = { path = "../czkawka_core", version = "12.0.2" }
 kho_anh_ml = { path = "../kho_anh_ml", version = "0.1.0" }
 kho_anh_iphone = { path = "../kho_anh_iphone", version = "0.1.0" }
 kho_anh_backup = { path = "../kho_anh_backup", version = "0.1.0" }
+image_hasher = { version = "4.0.0", default-features = false, features = ["imagia"] }
 imagia = { version = "0.2.0", default-features = false, features = ["common", "farbfeld", "raw", "resize", "metadata"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

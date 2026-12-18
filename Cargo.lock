@@ -5269,6 +5269,7 @@ dependencies = [
  "chrono",
  "czkawka_core",
  "handsome_logger",
+ "image_hasher",
  "imagia",
  "kho_anh_backup",
  "kho_anh_iphone",

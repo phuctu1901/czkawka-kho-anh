@@ -59,6 +59,12 @@ impl Library {
             self.ml.rerun.store(true, Ordering::Release);
             return;
         }
+        // The job reads files by the paths the index has now; it starts again after the next scan.
+        if self.cleanup.organizing() {
+            self.ml.running.store(false, Ordering::Release);
+            log::info!("AI job not started: the library is being organized");
+            return;
+        }
         self.ml.stop.store(false, Ordering::Release);
         self.ml.notify(&self.db, true);
         let library = Arc::clone(self);

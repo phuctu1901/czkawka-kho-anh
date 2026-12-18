@@ -304,3 +304,51 @@ fn a_library_without_backup_reads_as_not_set_up() {
     assert!(error_of(library.backup_sign_in()).contains("OAuth client"));
     library.backup_sign_out().unwrap();
 }
+
+/// Organizing moves a file that is already on Drive: its new name is recorded as uploaded at once, and the
+/// next run neither uploads nor reads it again.
+#[test]
+fn a_file_moved_by_the_organizer_keeps_its_backup() {
+    use crate::cleanup::types::{OrganizeLayout, OrganizeOptions};
+
+    let s = setup();
+    let library = &s.library;
+    s.test
+        .copy_fixture("images/normal.jpg", "inbox/IMG_20210704_090807.jpg");
+    s.test.scan();
+    let id = s.test.id_of("inbox/IMG_20210704_090807.jpg");
+    library.backup_set_client("test-client", "test-secret").unwrap();
+    library.backup_sign_in().unwrap();
+    library.backup_create_key().unwrap();
+    assert_eq!(backup_and_wait(library).uploaded, 1);
+    assert_eq!(s.fake.objects().len(), 1);
+
+    let options = OrganizeOptions {
+        layout: OrganizeLayout::YearMonth,
+        root: None,
+        undated_folder: "Undated".to_string(),
+        include_videos: true,
+    };
+    assert_eq!(library.organize_plan(&options).unwrap().to_move, 1);
+    library.organize_apply().unwrap();
+    wait_for("organizing", || !library.cleanup_status().unwrap().running);
+    assert!(s.test.root.join("2021/07/IMG_20210704_090807.jpg").is_file());
+    assert_eq!(library.asset_detail(id).unwrap().backup_state, BackupState::Uploaded);
+    let engine = library.backup.engine(&library.db).unwrap();
+    let moved = engine.state().file("2021/07/IMG_20210704_090807.jpg").unwrap().unwrap();
+    assert_eq!(moved.state, kho_anh_backup::FileState::Uploaded);
+
+    // Unreadable now: a run that wanted its content would fail the file.
+    let path = s.test.root.join("2021/07/IMG_20210704_090807.jpg");
+    let mode = fs::metadata(&path).unwrap().permissions();
+    fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o000)).unwrap();
+    let status = backup_and_wait(library);
+    fs::set_permissions(&path, mode).unwrap();
+    assert_eq!((status.uploaded, status.failed, status.last_error), (1, 0, None));
+    assert_eq!(s.fake.objects().len(), 1);
+
+    // A backup and the organizer never run together.
+    library.begin_organize("moving").unwrap();
+    assert!(error_of(library.start_backup()).contains("sắp xếp"));
+    assert!(!library.backup.is_running());
+}

@@ -8,6 +8,10 @@ use tauri::State;
 
 use crate::{
     backup::{BackupConfig, BackupStatus, RestoreStatus},
+    cleanup::types::{
+        BrokenFilter, BrokenItemsPage, CleanupOptions, CleanupStatus, CleanupTool, DuplicateGroupsPage, OrganizeItem,
+        OrganizeLastPlan, OrganizeOptions, OrganizePlan, OrganizeRecord, OrganizeUndoResult, SimilarGroupsPage,
+    },
     error::KhoResult,
     library::Library,
     model::{
@@ -42,6 +46,9 @@ pub async fn set_roots(library: Lib<'_>, roots: Vec<String>) -> CommandResult<()
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn start_index(library: Lib<'_>) -> CommandResult<()> {
+    if library.cleanup.organizing() {
+        return Err("Đang sắp xếp thư mục ảnh, hãy đợi xong rồi quét lại".to_string());
+    }
     library.start_index();
     Ok(())
 }
@@ -298,4 +305,86 @@ pub async fn restore_status(library: Lib<'_>) -> CommandResult<RestoreStatus> {
 pub async fn restore_stop(library: Lib<'_>) -> CommandResult<()> {
     library.stop_restore();
     Ok(())
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn cleanup_start(library: Lib<'_>, tool: CleanupTool, options: Option<CleanupOptions>) -> CommandResult<()> {
+    blocking_shared(&library, move |l| l.cleanup_start(tool, options.unwrap_or_default())).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn cleanup_stop(library: Lib<'_>) -> CommandResult<()> {
+    library.cleanup.request_stop();
+    Ok(())
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn cleanup_status(library: Lib<'_>) -> CommandResult<CleanupStatus> {
+    blocking(&library, Library::cleanup_status).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn duplicate_groups(library: Lib<'_>, offset: u32, limit: u32) -> CommandResult<DuplicateGroupsPage> {
+    blocking(&library, move |l| l.duplicate_groups(offset, limit)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn similar_groups(library: Lib<'_>, offset: u32, limit: u32) -> CommandResult<SimilarGroupsPage> {
+    blocking(&library, move |l| l.similar_groups(offset, limit)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn broken_items(
+    library: Lib<'_>,
+    offset: u32,
+    limit: u32,
+    filter: Option<BrokenFilter>,
+) -> CommandResult<BrokenItemsPage> {
+    blocking(&library, move |l| l.broken_items(offset, limit, filter)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn cleanup_ignore_group(library: Lib<'_>, tool: CleanupTool, group_id: i64) -> CommandResult<()> {
+    blocking(&library, move |l| l.cleanup_ignore_group(tool, group_id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn cleanup_trash(library: Lib<'_>, tool: CleanupTool, ids: Vec<i64>) -> CommandResult<()> {
+    blocking(&library, move |l| l.cleanup_trash(tool, &ids)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn organize_last_plan(library: Lib<'_>) -> CommandResult<Option<OrganizeLastPlan>> {
+    blocking(&library, Library::organize_last_plan).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn cleanup_select_extras(library: Lib<'_>, tool: CleanupTool) -> CommandResult<Vec<i64>> {
+    blocking(&library, move |l| l.cleanup_select_extras(tool)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn organize_plan(library: Lib<'_>, options: OrganizeOptions) -> CommandResult<OrganizePlan> {
+    blocking(&library, move |l| l.organize_plan(&options)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn organize_plan_items(library: Lib<'_>, offset: usize, limit: usize) -> CommandResult<Vec<OrganizeItem>> {
+    Ok(library.organize_plan_items(offset, limit))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn organize_apply(library: Lib<'_>) -> CommandResult<()> {
+    blocking_shared(&library, Library::organize_apply).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn organize_history(library: Lib<'_>) -> CommandResult<Vec<OrganizeRecord>> {
+    blocking(&library, Library::organize_history).await
+}
+
+/// Moves the files back before it answers; progress arrives as `cleanup-status` events.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn organize_undo(library: Lib<'_>, id: i64) -> CommandResult<OrganizeUndoResult> {
+    blocking(&library, move |l| l.organize_undo(id)).await
 }

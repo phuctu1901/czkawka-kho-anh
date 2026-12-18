@@ -2,9 +2,13 @@
 
 mod albums;
 mod assets;
+mod cleanup;
+#[cfg(test)]
+mod cleanup_tests;
 mod filter;
 mod import;
 mod ml;
+mod organize;
 mod people;
 mod schema;
 mod settings;
@@ -18,7 +22,9 @@ use std::{
 };
 
 pub use assets::{AssetFile, ThumbJob, ThumbState};
+pub use cleanup::{BrokenRecord, HashCandidate, ImageRow, Member, NewGroup, StoredGroup};
 pub use ml::{FaceRecord, MlJob, MlResult};
+pub use organize::OrganizeRow;
 use rusqlite::{Connection, OpenFlags};
 pub use settings::BackupSettings;
 

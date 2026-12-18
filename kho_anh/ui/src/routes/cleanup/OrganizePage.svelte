@@ -44,6 +44,10 @@
   let applying = $state(false);
   let stopping = $state(false);
   let justFinished = $state(false);
+  /** Whether a stopped or failed last run is still worth showing; a new preview dismisses it. */
+  let showOutcome = $state(true);
+  /** The options the plan on screen was made for, to tell a real option change from restoring them. */
+  let planKey: string | null = null;
   let history = $state<OrganizeRecord[] | null>(null);
   let historyError = $state<string | null>(null);
   let undoing = $state<number | null>(null);
@@ -51,6 +55,7 @@
 
   void cleanup.init();
   void loadHistory();
+  void restorePlan();
 
   const roots = $derived(library.roots);
   const status = $derived(cleanup.status);
@@ -59,6 +64,7 @@
   const indexing = $derived(library.status?.running ?? false);
   const pct = $derived(status && status.total > 0 ? (status.done / status.total) * 100 : 0);
   const folderValid = $derived(undatedFolder.trim() !== '' && !/[/:]/.test(undatedFolder));
+  const outcome = $derived(showOutcome ? cleanup.outcome('organize') : null);
   const busyReason = $derived(
     otherTool ? t.cleanup.otherRunning(t.cleanup.tool[otherTool]) : indexing ? t.cleanup.indexRunning : null,
   );
@@ -74,12 +80,32 @@
 
   // Any option change invalidates the plan on screen: what is applied must be what was reviewed.
   $effect(() => {
-    void layout;
-    void rootIndex;
-    void undatedFolder;
-    void includeVideos;
-    untrack(dropPlan);
+    const key = JSON.stringify(options());
+    untrack(() => {
+      if (key !== planKey) dropPlan();
+    });
   });
+
+  /** Brings back the plan previewed before leaving the page or closing the app, as the index stands now. */
+  async function restorePlan() {
+    const token = planToken;
+    try {
+      const last = await api.organizeLastPlan();
+      cleanup.counts.organize = last ? last.plan.toMove : null;
+      if (!last || token !== planToken || plan || planning || cleanup.runningTool) return;
+      const index = last.options.root ? roots.indexOf(last.options.root) : 0;
+      // The folder list is not loaded, or the plan is for a folder no longer in the library.
+      if (index < 0) return;
+      layout = last.options.layout;
+      rootIndex = index;
+      undatedFolder = last.options.undatedFolder;
+      includeVideos = last.options.includeVideos;
+      planKey = JSON.stringify(options());
+      plan = last.plan;
+    } catch {
+      // Optional: the user can preview again.
+    }
+  }
 
   // An organize run ended (also when it was started before this page opened).
   let seenRevision = cleanup.revision.organize;
@@ -91,6 +117,7 @@
       dropPlan();
       // An undo reports through the same status; it shows its own toast instead.
       justFinished = lastStage !== 'undoing';
+      showOutcome = justFinished;
       lastStage = '';
       applying = false;
       void loadHistory();
@@ -123,6 +150,7 @@
 
   function dropPlan() {
     planToken++;
+    planKey = null;
     plan = null;
     items = null;
     itemsPage = 0;
@@ -135,10 +163,13 @@
     const token = planToken;
     planning = true;
     justFinished = false;
+    showOutcome = false;
     blockError = null;
     try {
-      const p = await api.organizePlan(options());
+      const wanted = options();
+      const p = await api.organizePlan(wanted);
       if (token !== planToken) return;
+      planKey = JSON.stringify(wanted);
       plan = p;
       cleanup.counts.organize = p.toMove;
     } catch (e) {
@@ -194,6 +225,7 @@
       if (res.errors.length) toasts.error(`${t.cleanup.organize.undoErrors(res.errors.length)}: ${res.errors[0]}`);
       dropPlan();
       justFinished = false;
+      showOutcome = false;
       emitChange({ type: 'reload' });
     } catch (e) {
       toasts.error(errorMessage(e));
@@ -247,7 +279,16 @@
         </div>
       </section>
     {:else}
-      {#if justFinished}
+      {#if outcome}
+        <div class="notice {outcome.error ? 'danger' : 'warn'} tall" role="alert">
+          <Icon path={mdiAlertOutline} size={20} />
+          <div class="selectable">
+            <strong>{outcome.stopped ? t.cleanup.organize.stoppedTitle : t.cleanup.organize.failedTitle}</strong>
+            {#if outcome.error}<br />{outcome.error}<br />{t.cleanup.organize.failedHint}{/if}
+            {#if outcome.stopped}<br />{t.cleanup.organize.stoppedHint}{/if}
+          </div>
+        </div>
+      {:else if justFinished}
         <div class="notice ok tall">
           <Icon path={mdiCheckCircleOutline} size={20} />
           <div>
@@ -319,6 +360,9 @@
             <div class="stat"><span>{t.cleanup.organize.undatedCount}</span><strong>{plan.undated.toLocaleString(t.locale)}</strong></div>
             <div class="stat"><span>{t.cleanup.organize.conflictsRenamed}</span><strong>{plan.conflictsRenamed.toLocaleString(t.locale)}</strong></div>
             <div class="stat"><span>{t.cleanup.organize.bytes}</span><strong>{formatBytes(plan.bytes)}</strong></div>
+            {#if plan.identicalSkipped > 0}
+              <div class="stat"><span>{t.cleanup.organize.identicalSkipped}</span><strong>{plan.identicalSkipped.toLocaleString(t.locale)}</strong></div>
+            {/if}
           </div>
 
           {#if plan.toMove === 0}

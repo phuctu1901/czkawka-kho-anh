@@ -168,6 +168,7 @@ function detail(id: number): AssetDetail {
 function indexStatus(): IndexStatus {
   return {
     roots: ['/Users/demo/Pictures'],
+    offlineRoots: [],
     running: false,
     stage: 'idle',
     done: 0,
@@ -197,6 +198,9 @@ const handlers: Record<string, (a: Args) => unknown> = {
     for (const id of ids as number[]) byId.get(id)!.favorite = favorite as boolean;
   },
   trash_assets: ({ ids }) => {
+    for (const id of ids as number[]) byId.get(id)!.trashedAt = new Date().toISOString();
+  },
+  cleanup_trash: ({ ids }) => {
     for (const id of ids as number[]) byId.get(id)!.trashedAt = new Date().toISOString();
   },
   restore_assets: ({ ids }) => {

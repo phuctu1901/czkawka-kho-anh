@@ -51,6 +51,11 @@ impl Library {
         if self.backup.running.swap(true, Ordering::AcqRel) {
             return Ok(());
         }
+        // A backup reads files by the paths the index had when it started.
+        if self.cleanup.organizing() {
+            self.backup.running.store(false, Ordering::Release);
+            return Err(message("Đang sắp xếp thư mục ảnh, hãy đợi xong rồi sao lưu"));
+        }
         let mut settings = self.db.backup_settings()?;
         if !settings.enabled {
             settings.enabled = true;

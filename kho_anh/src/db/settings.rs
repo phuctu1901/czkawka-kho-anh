@@ -25,7 +25,7 @@ pub struct BackupSettings {
 }
 
 impl Db {
-    fn setting(&self, key: &str) -> KhoResult<Option<String>> {
+    pub(super) fn setting(&self, key: &str) -> KhoResult<Option<String>> {
         self.with(|conn| {
             Ok(conn
                 .query_row("SELECT value FROM settings WHERE key = ?", [key], |row| row.get(0))
@@ -33,7 +33,7 @@ impl Db {
         })
     }
 
-    fn set_setting(&self, key: &str, value: &str) -> KhoResult<()> {
+    pub(super) fn set_setting(&self, key: &str, value: &str) -> KhoResult<()> {
         self.with(|conn| {
             conn.execute(
                 "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2",

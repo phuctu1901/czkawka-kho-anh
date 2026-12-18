@@ -151,6 +151,12 @@ export function cleanupHandlers(lookup: Lookup): Record<string, (a: Args) => unk
     stage: 'idle',
     done: 0,
     total: 0,
+    doneBytes: 0,
+    totalBytes: 0,
+    errors: [],
+    errorCount: 0,
+    lastError: null,
+    stopped: false,
     skippedOffline: scenario === 'offline' ? 2140 : 0,
     finishedAt: { duplicates: scanned, similar: scanned, broken: scanned, organize: null },
   };
@@ -224,6 +230,8 @@ export function cleanupHandlers(lookup: Lookup): Record<string, (a: Args) => unk
       stage: stageAt(fromDone),
       done: fromDone,
       total,
+      stopped: false,
+      lastError: null,
       skippedOffline: scenario === 'scanning' ? 37 : 0,
     };
     timer = setInterval(() => {
@@ -272,17 +280,23 @@ export function cleanupHandlers(lookup: Lookup): Record<string, (a: Args) => unk
   const SOURCES = ['exif', 'exif', 'fileName', 'exif', 'folderName', 'modificationTime', null];
 
   function makePlan(o: OrganizeOptions): OrganizePlan {
+    const made = computePlan(o);
+    plan = made;
+    return made;
+  }
+
+  function computePlan(o: OrganizeOptions): OrganizePlan {
     if (scenario === 'offline') throw `Ổ đĩa chứa thư mục "${o.root ?? ROOT}" chưa được cắm. Hãy cắm ổ rồi thử lại.`;
     const toMove = scenario === 'clean' ? 0 : o.includeVideos ? 18432 : 17105;
     planOptions = o;
-    plan = {
+    return {
       toMove,
       alreadyInPlace: 24120 - toMove - (o.includeVideos ? 0 : 1327),
       undated: toMove ? 120 : 0,
       conflictsRenamed: toMove ? 14 : 0,
       bytes: toMove * 3.4 * MB,
+      identicalSkipped: toMove ? 3 : 0,
     };
-    return plan;
   }
 
   function planItems(offset: number, limit: number): OrganizeItem[] {
@@ -340,7 +354,7 @@ export function cleanupHandlers(lookup: Lookup): Record<string, (a: Args) => unk
     cleanup_stop: () => {
       if (!status.running) return;
       clearInterval(timer);
-      status = { ...status, running: false, stage: 'idle' };
+      status = { ...status, running: false, stage: 'idle', stopped: true };
       void emit('cleanup-status', status);
     },
     cleanup_status: () => status,
@@ -354,12 +368,22 @@ export function cleanupHandlers(lookup: Lookup): Record<string, (a: Args) => unk
     },
     broken_items: (a) => {
       const all = brokenItems();
-      return { total: all.length, withGoodCopy: all.filter((i) => i.goodCopy).length, items: page(all, a) };
+      const wanted = all.filter((i) => !a.filter || (a.filter === 'withGoodCopy') === !!i.goodCopy);
+      return { total: all.length, withGoodCopy: all.filter((i) => i.goodCopy).length, items: page(wanted, a) };
     },
     cleanup_select_extras: ({ tool }) =>
-      (tool === 'duplicates' ? duplicateGroups() : similarGroups()).flatMap((g) =>
-        g.assets.filter((x) => x.id !== g.suggestedKeepId).map((x) => x.id),
-      ),
+      tool === 'broken'
+        ? brokenItems()
+            .filter((i) => i.goodCopy?.reliable)
+            .map((i) => i.asset.id)
+        : (tool === 'duplicates' ? duplicateGroups() : similarGroups()).flatMap((g) =>
+            g.assets.filter((x) => x.id !== g.suggestedKeepId).map((x) => x.id),
+          ),
+    cleanup_ignore_group: ({ tool, groupId }) => {
+      if (tool === 'duplicates') duplicates = duplicates.filter((g) => g.id !== groupId);
+      else similar = similar.filter((g) => g.id !== groupId);
+    },
+    organize_last_plan: () => (plan && planOptions ? { options: planOptions, plan } : null),
     organize_plan: async ({ options }) => {
       await wait(700);
       return makePlan(options as OrganizeOptions);

@@ -6,6 +6,7 @@
 //! the app, and are never logged; everything else is in the app settings.
 
 mod job;
+mod moves;
 mod paths;
 mod restore;
 mod setup;
@@ -209,6 +210,10 @@ impl BackupService {
         self.shutdown.store(true, Ordering::Release);
         self.stop.store(true, Ordering::Release);
         self.restore_stop.store(true, Ordering::Release);
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.running.load(Ordering::Acquire)
     }
 
     fn ensure_idle(&self) -> KhoResult<()> {

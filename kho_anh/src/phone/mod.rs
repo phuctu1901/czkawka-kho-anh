@@ -80,6 +80,10 @@ impl PhoneImport {
         self.source()?.devices().map_err(phone_error)
     }
 
+    pub fn is_running(&self) -> bool {
+        self.running.load(Ordering::Acquire)
+    }
+
     pub fn status(&self) -> ImportStatus {
         self.published
             .lock()
@@ -198,6 +202,12 @@ impl Library {
         if self.phone.running.swap(true, Ordering::AcqRel) {
             return Err(KhoError::Message(
                 "Đang nhập ảnh, hãy đợi xong hoặc huỷ lần nhập hiện tại".to_string(),
+            ));
+        }
+        if self.cleanup.organizing() {
+            self.phone.running.store(false, Ordering::Release);
+            return Err(KhoError::Message(
+                "Đang sắp xếp thư mục ảnh, hãy đợi xong rồi nhập ảnh".to_string(),
             ));
         }
         self.phone.cancel.store(false, Ordering::Release);

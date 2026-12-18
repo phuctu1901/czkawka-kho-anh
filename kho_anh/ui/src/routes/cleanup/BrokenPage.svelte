@@ -31,11 +31,14 @@
   import { formatShortDate } from '../../lib/utils/date';
   import { formatBytes } from '../../lib/utils/format';
 
-  /** `broken_items` has no filter, so the tabs are split here after reading every item. */
-  const FETCH_SIZE = 200;
   const PAGE_SIZE = 30;
 
+  /** The current page of the current tab. */
   let items = $state<BrokenItem[] | null>(null);
+  /** Counts over every broken photo, whatever the tab. */
+  let total = $state(0);
+  let withGoodCount = $state(0);
+  let loading = $state(false);
   let loadError = $state<string | null>(null);
   let reload = $state(0);
   let tab = $state<'with' | 'without'>('with');
@@ -51,16 +54,13 @@
 
   const running = $derived(cleanup.runningTool === 'broken');
   const finishedAt = $derived(cleanup.status?.finishedAt?.broken ?? null);
-  const withGood = $derived((items ?? []).filter((i) => i.goodCopy));
-  const withoutGood = $derived((items ?? []).filter((i) => !i.goodCopy));
-  const reliable = $derived(withGood.filter((i) => i.goodCopy?.reliable));
-  const list = $derived(tab === 'with' ? withGood : withoutGood);
-  const lastPage = $derived(Math.max(0, Math.ceil(list.length / PAGE_SIZE) - 1));
-  const current = $derived(Math.min(page, lastPage));
-  const shown = $derived(list.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE));
+  const withoutGoodCount = $derived(Math.max(0, total - withGoodCount));
+  const tabTotal = $derived(tab === 'with' ? withGoodCount : withoutGoodCount);
 
   $effect(() => {
     void reload;
+    void tab;
+    void page;
     void cleanup.revision.broken;
     untrack(() => void load());
   });
@@ -68,31 +68,45 @@
   $effect(() =>
     onChange((c) => {
       if (ownTrash || (c.type !== 'trashed' && c.type !== 'restored' && c.type !== 'deleted')) return;
+      // The list behind the ticks changed; start the selection again.
+      ticked.clear();
       reload++;
     }),
   );
 
   async function load() {
     const token = ++loadToken;
+    loading = true;
     try {
-      const all: BrokenItem[] = [];
-      let total = 0;
-      do {
-        const res = await api.brokenItems(all.length, FETCH_SIZE);
-        if (token !== loadToken) return;
-        total = res.total;
-        if (res.items.length === 0) break;
-        all.push(...res.items);
-      } while (all.length < total);
-      const ids = new Set(all.map((i) => i.asset.id));
-      for (const id of [...ticked]) if (!ids.has(id)) ticked.delete(id);
-      cleanup.counts.broken = total;
-      items = all;
+      const res = await api.brokenItems(page * PAGE_SIZE, PAGE_SIZE, tab === 'with' ? 'withGoodCopy' : 'withoutGoodCopy');
+      if (token !== loadToken) return;
+      cleanup.counts.broken = res.total;
+      const inTab = tab === 'with' ? res.withGoodCopy : res.total - res.withGoodCopy;
+      if (tab === 'with' && res.withGoodCopy === 0 && res.total > 0) {
+        // Nothing to show here; the tab effect loads the other one.
+        tab = 'without';
+        page = 0;
+        return;
+      }
+      const lastPage = Math.max(0, Math.ceil(inTab / PAGE_SIZE) - 1);
+      if (page > lastPage) {
+        page = lastPage;
+        return;
+      }
+      total = res.total;
+      withGoodCount = res.withGoodCopy;
+      items = res.items;
       loadError = null;
-      if (withGood.length === 0 && withoutGood.length > 0) tab = 'without';
     } catch (e) {
       if (token === loadToken) loadError = errorMessage(e);
+    } finally {
+      if (token === loadToken) loading = false;
     }
+  }
+
+  /** Broken photos whose good copy was matched by file name, over all pages. */
+  async function reliableIds(): Promise<number[]> {
+    return api.cleanupSelectExtras('broken');
   }
 
   function toggle(id: number) {
@@ -100,16 +114,31 @@
     else ticked.add(id);
   }
 
-  function selectReliable() {
-    ticked.clear();
-    for (const i of reliable) ticked.add(i.asset.id);
-    tab = 'with';
-    page = 0;
+  async function selectReliable() {
+    busy = true;
+    try {
+      const ids = await reliableIds();
+      ticked.clear();
+      for (const id of ids) ticked.add(id);
+      if (ids.length === 0) toasts.show(t.cleanup.noReliable);
+      tab = 'with';
+      page = 0;
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      busy = false;
+    }
   }
 
   async function trashSelected() {
     const ids = [...ticked];
-    const safe = new Set(reliable.map((i) => i.asset.id));
+    let safe: Set<number>;
+    try {
+      safe = new Set(await reliableIds());
+    } catch (e) {
+      toasts.error(errorMessage(e));
+      return;
+    }
     const risky = ids.filter((id) => !safe.has(id)).length;
     const ok = await confirmDialog({
       title: t.cleanup.confirmTrashTitle(ids.length),
@@ -121,7 +150,7 @@
     busy = true;
     ownTrash = true;
     try {
-      if (await actions.trash(ids)) {
+      if (await actions.cleanupTrash('broken', ids)) {
         for (const id of ids) ticked.delete(id);
         reload++;
       }
@@ -153,8 +182,8 @@
 <div class="page" bind:this={scroller}>
   <div class="page-header">
     <h1 class="page-title">{t.cleanup.tool.broken}</h1>
-    {#if items && items.length > 0 && !running}
-      <span class="muted">{t.cleanup.brokenSummary(items.length, withGood.length)}</span>
+    {#if items && total > 0 && !running}
+      <span class="muted">{t.cleanup.brokenSummary(total, withGoodCount)}</span>
     {/if}
   </div>
   <p class="muted intro">{t.cleanup.intro.broken}</p>
@@ -171,7 +200,7 @@
     </div>
   {:else if items === null}
     <div class="center"><div class="spinner"></div></div>
-  {:else if items.length === 0}
+  {:else if total === 0}
     <div class="empty-state">
       {#if finishedAt}
         <span class="ok"><Icon path={mdiCheckCircleOutline} size={56} /></span>
@@ -187,17 +216,17 @@
     <div class="toolbar">
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'with'} class:on={tab === 'with'} onclick={() => setTab('with')}>
-          {t.cleanup.tabWithGood}<span class="count">{withGood.length.toLocaleString(t.locale)}</span>
+          {t.cleanup.tabWithGood}<span class="count">{withGoodCount.toLocaleString(t.locale)}</span>
         </button>
         <button role="tab" aria-selected={tab === 'without'} class:on={tab === 'without'} onclick={() => setTab('without')}>
-          {t.cleanup.tabWithoutGood}<span class="count">{withoutGood.length.toLocaleString(t.locale)}</span>
+          {t.cleanup.tabWithoutGood}<span class="count">{withoutGoodCount.toLocaleString(t.locale)}</span>
         </button>
       </div>
       <span class="grow"></span>
       <button
         class="btn"
-        disabled={busy || reliable.length === 0}
-        title={reliable.length === 0 ? t.cleanup.noReliable : undefined}
+        disabled={busy || withGoodCount === 0}
+        title={withGoodCount === 0 ? t.cleanup.noReliable : undefined}
         onclick={selectReliable}
       >
         <Icon path={mdiCheckAll} size={20} />{t.cleanup.selectReliable}
@@ -211,14 +240,14 @@
     </div>
     <p class="promise"><Icon path={mdiShieldCheckOutline} size={18} />{t.cleanup.promise}</p>
 
-    {#if list.length === 0}
+    {#if tabTotal === 0}
       <p class="muted tab-empty">{tab === 'with' ? t.cleanup.tabEmptyWithGood : t.cleanup.tabEmptyWithoutGood}</p>
     {:else}
       {#if tab === 'without'}
         <div class="notice warn block"><Icon path={mdiAlertOutline} size={18} />{t.cleanup.noGoodCopy}</div>
       {/if}
-      <ul class="items">
-        {#each shown as item (item.asset.id)}
+      <ul class="items" class:loading>
+        {#each items as item (item.asset.id)}
           {@const a = item.asset}
           {@const good = item.goodCopy}
           {@const on = ticked.has(a.id)}
@@ -278,7 +307,7 @@
           </li>
         {/each}
       </ul>
-      <Pager page={current} total={list.length} pageSize={PAGE_SIZE} onchange={setPage} />
+      <Pager {page} total={tabTotal} pageSize={PAGE_SIZE} disabled={loading} onchange={setPage} />
     {/if}
   {/if}
 </div>
@@ -368,6 +397,9 @@
     padding: 0;
     border: 1px solid var(--border);
     border-radius: 12px;
+  }
+  .items.loading {
+    opacity: 0.6;
   }
   .items li {
     display: flex;

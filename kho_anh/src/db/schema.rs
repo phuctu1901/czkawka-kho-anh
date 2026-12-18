@@ -103,6 +103,44 @@ ALTER TABLE assets ADD COLUMN blake3 TEXT;
 CREATE INDEX assets_blake3 ON assets (blake3) WHERE blake3 IS NOT NULL;
 CREATE INDEX assets_size ON assets (size);
 ",
+    // Results of the cleanup tools. Group members and broken items stay stored while an asset is trashed and
+    // are filtered when read, so restoring an asset brings its group back. `asset_phash` keeps the perceptual
+    // hash with the size and mtime it was computed for. `cleanup_ignored` remembers groups the user dismissed
+    // by their members (sorted asset ids), so the same group found again stays hidden.
+    "
+CREATE TABLE asset_phash (
+    asset_id INTEGER PRIMARY KEY REFERENCES assets (id) ON DELETE CASCADE,
+    size INTEGER NOT NULL,
+    mtime INTEGER NOT NULL,
+    algo TEXT NOT NULL,
+    hash BLOB NOT NULL
+);
+CREATE TABLE cleanup_groups (
+    id INTEGER PRIMARY KEY,
+    tool TEXT NOT NULL CHECK (tool IN ('duplicates', 'similar')),
+    size INTEGER NOT NULL DEFAULT 0,
+    ignored INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX cleanup_groups_tool ON cleanup_groups (tool);
+CREATE TABLE cleanup_group_assets (
+    group_id INTEGER NOT NULL REFERENCES cleanup_groups (id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES assets (id) ON DELETE CASCADE,
+    distance INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (group_id, asset_id)
+) WITHOUT ROWID;
+CREATE INDEX cleanup_group_assets_asset ON cleanup_group_assets (asset_id);
+CREATE TABLE cleanup_ignored (
+    tool TEXT NOT NULL,
+    members TEXT NOT NULL,
+    PRIMARY KEY (tool, members)
+) WITHOUT ROWID;
+CREATE TABLE cleanup_broken (
+    asset_id INTEGER PRIMARY KEY REFERENCES assets (id) ON DELETE CASCADE,
+    error TEXT NOT NULL,
+    good_asset_id INTEGER REFERENCES assets (id) ON DELETE SET NULL,
+    matched_by TEXT
+);
+",
 ];
 
 pub fn migrate(conn: &mut Connection) -> KhoResult<()> {

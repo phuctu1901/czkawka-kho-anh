@@ -9,6 +9,7 @@ import type {
   BackupConfig,
   BackupOptions,
   BackupStatus,
+  BrokenFilter,
   BrokenItemsPage,
   CleanupStatus,
   DuplicateGroupsPage,
@@ -23,6 +24,7 @@ import type {
   Memory,
   MlStatus,
   OrganizeItem,
+  OrganizeLastPlan,
   OrganizeOptions,
   OrganizePlan,
   OrganizeRecord,
@@ -118,12 +120,21 @@ export const api = {
     invoke<DuplicateGroupsPage>('duplicate_groups', { offset, limit }),
   similarGroups: (offset: number, limit: number) =>
     invoke<SimilarGroupsPage>('similar_groups', { offset, limit }),
-  brokenItems: (offset: number, limit: number) =>
-    invoke<BrokenItemsPage>('broken_items', { offset, limit }),
+  /** `total` and `withGoodCopy` count every broken photo whatever the `filter`. */
+  brokenItems: (offset: number, limit: number, filter?: BrokenFilter) =>
+    invoke<BrokenItemsPage>('broken_items', { offset, limit, filter }),
   /** Ids of every asset except the suggested keep in each group. */
-  cleanupSelectExtras: (tool: GroupTool) => invoke<number[]>('cleanup_select_extras', { tool }),
+  /** Extras of every group; for `broken`, the broken photos that have a reliable good copy. */
+  cleanupSelectExtras: (tool: ScanTool) => invoke<number[]>('cleanup_select_extras', { tool }),
+  /** Hides a group for good, also when a later scan finds the same photos together again. */
+  cleanupIgnoreGroup: (tool: GroupTool, groupId: number) =>
+    invoke<void>('cleanup_ignore_group', { tool, groupId }),
+  /** App trash, refused when a duplicate or similar group would lose all its photos. */
+  cleanupTrash: (tool: ScanTool, ids: number[]) => invoke<void>('cleanup_trash', { tool, ids }),
   /** Computed from the index; touches no file. */
   organizePlan: (options: OrganizeOptions) => invoke<OrganizePlan>('organize_plan', { options }),
+  /** `null` when there is none or its library folder is offline. Also makes it the plan `organizeApply` runs. */
+  organizeLastPlan: () => invoke<OrganizeLastPlan | null>('organize_last_plan'),
   organizePlanItems: (offset: number, limit: number) =>
     invoke<OrganizeItem[]>('organize_plan_items', { offset, limit }),
   /** Applies the last plan; progress arrives as `cleanup-status` with tool `organize`. */

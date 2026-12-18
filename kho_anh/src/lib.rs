@@ -3,6 +3,7 @@
 
 pub mod activity;
 pub mod backup;
+pub mod cleanup;
 mod commands;
 pub mod db;
 pub mod error;
@@ -134,6 +135,12 @@ pub fn run() {
                     log::warn!("Cannot send AI status: {e}");
                 }
             }));
+            let cleanup_handle = app.handle().clone();
+            library.cleanup.set_listener(Box::new(move |status| {
+                if let Err(e) = cleanup_handle.emit("cleanup-status", status) {
+                    log::warn!("Cannot send cleanup status: {e}");
+                }
+            }));
             start_phone(app.handle(), &library);
             start_backup_service(app.handle(), &library);
             let has_roots = library.db.roots().is_ok_and(|roots| !roots.is_empty());
@@ -190,6 +197,21 @@ pub fn run() {
             commands::restore_start,
             commands::restore_status,
             commands::restore_stop,
+            commands::cleanup_start,
+            commands::cleanup_stop,
+            commands::cleanup_status,
+            commands::duplicate_groups,
+            commands::similar_groups,
+            commands::broken_items,
+            commands::cleanup_select_extras,
+            commands::cleanup_ignore_group,
+            commands::cleanup_trash,
+            commands::organize_last_plan,
+            commands::organize_plan,
+            commands::organize_plan_items,
+            commands::organize_apply,
+            commands::organize_history,
+            commands::organize_undo,
         ])
         .build(tauri::generate_context!());
     match result {
@@ -197,6 +219,7 @@ pub fn run() {
             if matches!(event, tauri::RunEvent::Exit) {
                 exit_library.ml.request_stop();
                 exit_library.backup.request_stop();
+                exit_library.cleanup.request_stop();
             }
         }),
         Err(e) => {

@@ -14,6 +14,7 @@ use kho_anh_ml::Backend;
 
 use crate::{
     backup::BackupService,
+    cleanup::Cleanup,
     db::{AssetFile, Db, ThumbJob, ThumbState},
     error::{KhoError, KhoResult},
     media::{self, MediaCache, RenderError, Variant},
@@ -45,6 +46,7 @@ pub struct Library {
     pub priority: Priority,
     pub phone: PhoneImport,
     pub backup: BackupService,
+    pub cleanup: Cleanup,
     pub(crate) running: AtomicBool,
     progress: Mutex<Progress>,
     listener: Mutex<Option<StatusListener>>,
@@ -113,6 +115,7 @@ impl Library {
             priority: Priority::default(),
             phone: PhoneImport::default(),
             backup,
+            cleanup: Cleanup::default(),
             running: AtomicBool::new(false),
             progress: Mutex::new(Progress::default()),
             listener: Mutex::new(None),
@@ -130,8 +133,10 @@ impl Library {
             let progress = self.progress.lock().unwrap_or_else(PoisonError::into_inner);
             (progress.stage, progress.done, progress.total)
         };
+        let roots = self.db.roots()?;
         Ok(IndexStatus {
-            roots: self.db.roots()?,
+            offline_roots: roots.iter().filter(|root| !Path::new(root).is_dir()).cloned().collect(),
+            roots,
             running: self.running.load(Ordering::Acquire),
             stage,
             done,
@@ -186,9 +191,15 @@ impl Library {
         self.db.set_roots(&cleaned)
     }
 
-    /// Starts scanning and thumbnail generation in the background; does nothing when already running.
+    /// Starts scanning and thumbnail generation in the background; does nothing when already running or while
+    /// the organizer moves files (a scan would take a file in mid-move for a deleted and a new one).
     pub fn start_index(self: &Arc<Self>) {
         if self.running.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        if self.cleanup.organizing() {
+            self.running.store(false, Ordering::Release);
+            log::info!("Scan not started: the library is being organized");
             return;
         }
         let library = Arc::clone(self);
@@ -289,7 +300,7 @@ impl Library {
         self.interactive.install(|| self.render_cached(&file, variant))
     }
 
-    fn render_cached(&self, file: &AssetFile, variant: Variant) -> Result<Vec<u8>, NotFound> {
+    pub(crate) fn render_cached(&self, file: &AssetFile, variant: Variant) -> Result<Vec<u8>, NotFound> {
         let path = self.cache.rendition_path(file, variant);
         if let Some(bytes) = MediaCache::read(&path) {
             self.record_thumb(file, variant, ThumbState::Ready, None);

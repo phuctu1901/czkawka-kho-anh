@@ -89,6 +89,10 @@ impl MlEngine {
         }
     }
 
+    pub fn is_running(&self) -> bool {
+        self.running.load(Ordering::Acquire)
+    }
+
     pub fn models_ready(&self) -> bool {
         self.store.missing_files().is_empty()
     }

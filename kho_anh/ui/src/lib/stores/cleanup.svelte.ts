@@ -30,6 +30,7 @@ class Cleanup {
         this.countTimer = setTimeout(() => this.refreshCounts(), 300);
       });
       this.refreshCounts();
+      this.restoreOrganizeCount();
     }
     await this.refresh();
   }
@@ -68,6 +69,21 @@ class Cleanup {
 
   refreshCounts() {
     for (const tool of ['duplicates', 'similar', 'broken'] as const) this.refreshCount(tool);
+  }
+
+  /** Badge of the plan previewed before the app was closed. Planning reads the whole index: once per start. */
+  private restoreOrganizeCount() {
+    api
+      .organizeLastPlan()
+      .then((last) => (this.counts.organize = last ? last.plan.toMove : null))
+      .catch(() => {});
+  }
+
+  /** How the last run of `tool` ended, when it did not simply finish. */
+  outcome(tool: CleanupTool): { stopped: boolean; error: string | null } | null {
+    const s = this.status;
+    if (!s || s.running || s.tool !== tool || (!s.stopped && !s.lastError)) return null;
+    return { stopped: s.stopped, error: s.lastError };
   }
 
   private refreshCount(tool: ScanTool) {

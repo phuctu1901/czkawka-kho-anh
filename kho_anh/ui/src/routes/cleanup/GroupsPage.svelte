@@ -12,7 +12,7 @@
     mdiTrashCanOutline,
   } from '@mdi/js';
   import { untrack } from 'svelte';
-  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import { SvelteSet } from 'svelte/reactivity';
   import * as actions from '../../lib/actions';
   import { api, errorMessage } from '../../lib/api';
   import CompareView from '../../lib/cleanup/CompareView.svelte';
@@ -61,8 +61,6 @@
 
   /** Asset ids marked for the trash, across all pages. */
   const ticked = new SvelteSet<number>();
-  /** Groups skipped for this visit → their asset ids. */
-  const skipped = new SvelteMap<number, number[]>();
   /** Groups whose extras were already pre-ticked, so paging back keeps the user's changes. */
   const preTicked = new Set<number>();
   let preTick = true;
@@ -73,7 +71,7 @@
 
   const running = $derived(cleanup.runningTool === tool);
   const finishedAt = $derived(cleanup.status?.finishedAt?.[tool] ?? null);
-  const visible = $derived((groups ?? []).filter((g) => !skipped.has(g.id)));
+  const visible = $derived(groups ?? []);
   const comparing = $derived(comparingId == null ? null : (visible.find((g) => g.id === comparingId) ?? null));
 
   $effect(() => {
@@ -113,7 +111,7 @@
   /** Pre-ticks the extras of newly seen groups and guarantees no group is ticked completely. */
   function applyDefaults(list: Group[]) {
     for (const g of list) {
-      if (skipped.has(g.id) || g.assets.length === 0) continue;
+      if (g.assets.length === 0) continue;
       const keep = keepOf(g);
       if (preTick && !preTicked.has(g.id)) {
         preTicked.add(g.id);
@@ -177,25 +175,35 @@
     return true;
   }
 
-  function skip(g: Group) {
-    const ids = g.assets.map((a) => a.id);
-    for (const id of ids) ticked.delete(id);
-    skipped.set(g.id, ids);
-    if (blockedId === g.id) blockedId = null;
-  }
-
-  function showSkipped() {
-    // They come back unticked; the user decides again.
-    skipped.clear();
+  /** Hides the group for good: the backend remembers it across scans while it holds the same photos. */
+  async function skip(g: Group) {
+    const ok = await confirmDialog({
+      title: t.cleanup.skipConfirmTitle,
+      body: t.cleanup.skipConfirmBody,
+      confirmLabel: t.cleanup.skipConfirmButton,
+    });
+    if (!ok) return;
+    busy = true;
+    try {
+      await api.cleanupIgnoreGroup(tool, g.id);
+      for (const a of g.assets) ticked.delete(a.id);
+      if (blockedId === g.id) blockedId = null;
+      if (comparingId === g.id) comparingId = null;
+      toasts.show(t.cleanup.skippedToast);
+      reload++;
+    } catch (e) {
+      toasts.error(errorMessage(e));
+    } finally {
+      busy = false;
+    }
   }
 
   async function selectExtras() {
     busy = true;
     try {
       const ids = await api.cleanupSelectExtras(tool);
-      const excluded = new Set([...skipped.values()].flat());
       ticked.clear();
-      for (const id of ids) if (!excluded.has(id)) ticked.add(id);
+      for (const id of ids) ticked.add(id);
       preTick = true;
       blockedId = null;
       if (groups) applyDefaults(groups);
@@ -217,7 +225,7 @@
     busy = true;
     ownTrash = true;
     try {
-      if (await actions.trash(ids)) {
+      if (await actions.cleanupTrash(tool, ids)) {
         for (const id of ids) ticked.delete(id);
         reload++;
       }
@@ -338,7 +346,7 @@
                 <Icon path={mdiCompare} size={18} />{t.cleanup.compare}
               </button>
             {/if}
-            <button class="btn ghost" disabled={busy} onclick={() => skip(g)}>
+            <button class="btn ghost" disabled={busy} title={t.cleanup.skipGroupHint} onclick={() => skip(g)}>
               <Icon path={mdiEyeOffOutline} size={18} />{t.cleanup.skipGroup}
             </button>
             <button class="btn" disabled={busy || selected.length === 0} onclick={() => trash(selected)}>
@@ -367,12 +375,6 @@
       {/each}
     </div>
 
-    {#if skipped.size > 0}
-      <p class="muted small skipped">
-        {t.cleanup.skipped(skipped.size)}
-        <button class="link" onclick={showSkipped}>{t.cleanup.showSkipped}</button>
-      </p>
-    {/if}
     <Pager {page} {total} pageSize={PAGE_SIZE} disabled={loading} onchange={setPage} />
   {/if}
 </div>
@@ -492,17 +494,5 @@
     gap: 6px;
     margin-top: 8px;
     flex-wrap: wrap;
-  }
-  .skipped {
-    text-align: center;
-    margin: 0 0 12px;
-  }
-  .link {
-    border: 0;
-    padding: 0;
-    background: none;
-    color: var(--primary);
-    font-weight: 600;
-    cursor: pointer;
   }
 </style>

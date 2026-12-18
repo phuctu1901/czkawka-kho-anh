@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiAlertOutline, mdiCloudOffOutline, mdiMagnify, mdiRefresh, mdiStop } from '@mdi/js';
+  import { mdiAlertOutline, mdiCloudOffOutline, mdiMagnify, mdiRefresh, mdiStop, mdiStopCircleOutline } from '@mdi/js';
   import type { Snippet } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import { t } from '../i18n';
@@ -28,6 +28,8 @@
   const pct = $derived(status && status.total > 0 ? (status.done / status.total) * 100 : 0);
   /** The offline count belongs to the run the status describes. */
   const skipped = $derived(status && status.tool === tool ? status.skippedOffline : 0);
+  /** Set when the last run of this tool was stopped or hit errors. */
+  const outcome = $derived(cleanup.outcome(tool));
 
   $effect(() => {
     if (!running) stopping = false;
@@ -77,6 +79,18 @@
   </div>
   {#if other}
     <div class="notice"><Icon path={mdiAlertOutline} size={18} />{t.cleanup.otherRunning(t.cleanup.tool[other])}</div>
+  {/if}
+  {#if outcome?.stopped}
+    <div class="notice warn" role="status">
+      <Icon path={mdiStopCircleOutline} size={18} />
+      <div><strong>{t.cleanup.runStopped}</strong><br />{t.cleanup.runStoppedHint}</div>
+    </div>
+  {/if}
+  {#if outcome?.error}
+    <div class="notice danger" role="alert">
+      <Icon path={mdiAlertOutline} size={18} />
+      <div class="selectable"><strong>{t.cleanup.runFailed}</strong><br />{outcome.error}</div>
+    </div>
   {/if}
   {#if skipped > 0}
     <div class="notice warn"><Icon path={mdiCloudOffOutline} size={18} />{t.cleanup.skippedOffline(skipped)}</div>

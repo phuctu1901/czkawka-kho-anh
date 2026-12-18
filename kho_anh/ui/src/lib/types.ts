@@ -91,6 +91,8 @@ export type IndexStage = 'idle' | 'scanning' | 'reading' | 'thumbnails' | 'faces
 
 export interface IndexStatus {
   roots: string[];
+  /** Roots that cannot be reached now (drive unplugged). */
+  offlineRoots: string[];
   running: boolean;
   stage: IndexStage;
   done: number;
@@ -227,8 +229,18 @@ export interface CleanupStatus {
   stage: string;
   done: number;
   total: number;
+  /** Bytes read from the library drive in stages that read whole files; 0 otherwise. */
+  doneBytes: number;
+  totalBytes: number;
   /** Assets skipped because their drive is unplugged. */
   skippedOffline: number;
+  /** Up to 50 error lines of the last run; `errorCount` is how many there were. */
+  errors: string[];
+  errorCount: number;
+  /** One line for the user when the last run failed or left files out; set when it ends. */
+  lastError: string | null;
+  /** The last run was stopped before it finished. */
+  stopped: boolean;
   finishedAt: Record<CleanupTool, string | null>;
 }
 
@@ -289,6 +301,8 @@ export interface BrokenItemsPage {
   items: BrokenItem[];
 }
 
+export type BrokenFilter = 'withGoodCopy' | 'withoutGoodCopy';
+
 export type OrganizeLayout = 'year' | 'yearMonth' | 'yearMonthDay';
 
 export interface OrganizeOptions {
@@ -312,6 +326,14 @@ export interface OrganizePlan {
   undated: number;
   conflictsRenamed: number;
   bytes: number;
+  /** Files left where they are because an identical file already has their target name. */
+  identicalSkipped: number;
+}
+
+/** The plan last previewed and not applied, recomputed from the index as it is now. */
+export interface OrganizeLastPlan {
+  options: OrganizeOptions;
+  plan: OrganizePlan;
 }
 
 export interface OrganizeRecord {
