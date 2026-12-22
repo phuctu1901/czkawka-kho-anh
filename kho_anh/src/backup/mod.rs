@@ -30,6 +30,7 @@ use kho_anh_backup::{
     MemorySecretStore, OAuthClient, SecretStore,
 };
 
+pub(crate) use self::moves::BackupMoves;
 pub use self::types::{BackupConfig, BackupState, BackupStatus, RestoreStatus, Stage, backup_error};
 use crate::{
     db::Db,

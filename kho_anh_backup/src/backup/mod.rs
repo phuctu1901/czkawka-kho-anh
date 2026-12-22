@@ -26,14 +26,13 @@ use crate::{
     keys::{BackupKey, ObjectId},
     progress::{BackupProgress, BackupStage, Tracker},
     remote::{self, DB_FOLDER, DEFAULT_FOLDER_NAME, MANIFESTS_FOLDER, OBJECTS_FOLDER, ROLE_KEY, ROLE_ROOT},
-    state::{Plan, SourceFile, StateStore},
+    state::{META_DIRTY, Plan, SourceFile, StateStore},
 };
 
 /// Suffix of ciphertext files in the cache directory; only files with it are ever cleaned up.
 pub(crate) const TEMP_SUFFIX: &str = ".khoanh-part";
 pub(crate) const META_ROOT: &str = "folder.root";
 pub(crate) const META_GENERATION: &str = "manifest_generation";
-pub(crate) const META_DIRTY: &str = "manifest_dirty";
 pub(crate) const META_DB_SNAPSHOT: &str = "db_snapshot";
 pub(crate) const META_LAST_BACKUP: &str = "last_backup_at";
 

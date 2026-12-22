@@ -14,6 +14,7 @@ use czkawka_core::tools::photo_organizer::apply::{
 
 use super::plan::{Planned, plan};
 use crate::{
+    backup::BackupMoves,
     cleanup::{
         lock, message,
         types::{
@@ -217,7 +218,8 @@ impl Library {
             .collect();
         let total_bytes = planned.moves.iter().map(|planned| planned.size).sum();
         self.cleanup.stage("moving", transfers.len() as u64, total_bytes);
-        let mut moved: Vec<(String, String)> = Vec::with_capacity(transfers.len());
+        let mut backup = self.backup_moves();
+        let mut moved = 0;
         let mut done_bytes = 0;
         let report = organize_files_with(
             &transfers,
@@ -225,9 +227,10 @@ impl Library {
             Path::new(&planned.root),
             &self.cleanup.stop,
             &mut |transfer| {
-                self.follow_move(&transfer.source, &transfer.target, &planned.root, &mut moved);
+                moved +=
+                    u64::from(self.follow_move(&transfer.source, &transfer.target, &planned.root, backup.as_mut()));
                 done_bytes += fs::metadata(&transfer.target).map_or(0, |metadata| metadata.len());
-                self.cleanup.progress(moved.len() as u64, done_bytes);
+                self.cleanup.progress(moved, done_bytes);
                 self.cleanup_wait_for_quiet();
             },
         );
@@ -240,20 +243,29 @@ impl Library {
             identical.len(),
             report.journal
         );
-        self.backup_note_moves(&moved);
+        self.backup_moves_done(backup);
     }
 
-    /// Points the index row of a file that went from `from` to `to` at its new place.
-    fn follow_move(&self, from: &Path, to: &Path, root: &str, moved: &mut Vec<(String, String)>) {
+    /// Points the index row and the backup record of a file that went from `from` to `to` at its new place.
+    /// The backup follows even when the index does not know the file: its state names what is on Drive.
+    fn follow_move(&self, from: &Path, to: &Path, root: &str, backup: Option<&mut BackupMoves>) -> bool {
         let (Some(from), Some(to)) = (from.to_str(), to.to_str()) else {
-            return;
+            return false;
         };
+        if let Some(backup) = backup {
+            backup.note(from, to);
+        }
         match self.db.move_asset(from, to, root) {
-            Ok(Some(_)) => moved.push((from.to_string(), to.to_string())),
-            Ok(None) => log::warn!("Organize moved {from}, which is not in the index"),
-            Err(e) => self
-                .cleanup
-                .add_error(format!("Không cập nhật được chỉ mục cho {to}: {e}")),
+            Ok(Some(_)) => true,
+            Ok(None) => {
+                log::warn!("Organize moved {from}, which is not in the index");
+                false
+            }
+            Err(e) => {
+                self.cleanup
+                    .add_error(format!("Không cập nhật được chỉ mục cho {to}: {e}"));
+                false
+            }
         }
     }
 
@@ -290,12 +302,13 @@ impl Library {
         self.begin_organize("undoing")?;
         let _activity = crate::activity::Activity::begin("Undoing a photo library reorganization");
         self.cleanup.stage("undoing", journal_len(&journal.path) as u64, 0);
-        let mut restored: Vec<(String, String)> = Vec::new();
+        let mut backup = self.backup_moves();
+        let mut restored = 0;
         let report = undo_journal_with(&journal.path, &mut |transfer| {
-            self.follow_move(&transfer.target, &transfer.source, &root, &mut restored);
-            self.cleanup.progress(restored.len() as u64, 0);
+            restored += u64::from(self.follow_move(&transfer.target, &transfer.source, &root, backup.as_mut()));
+            self.cleanup.progress(restored, 0);
         });
-        self.backup_note_moves(&restored);
+        self.backup_moves_done(backup);
         log::info!(
             "Organize run {id} undone: {} files moved back, {} errors",
             report.done,

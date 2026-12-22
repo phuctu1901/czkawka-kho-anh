@@ -106,6 +106,11 @@ pending --encrypt, open session--> uploading(session uri, offset) --last byte, M
   and rebuilt from the remote manifest, so a new Mac or a lost cache never re-uploads: restored files keep their
   mtime and are skipped unread, others are hashed and recognized.
 - Rows for unfinished files the caller no longer lists are dropped at the start of a run, with their sessions.
+- `StateStore::rename_file(old, new)` is for a file the app itself moved inside the library (the organizer and its
+  undo): the record, uploaded or in flight, follows the file and the manifest is marked dirty, so the next run reads
+  and uploads nothing and publishes a manifest with the new path only. Without it the old path would stay in the
+  manifest (append-only) and a full restore would recreate the file in both places. Files moved outside the app are
+  not renamed: the next run recognizes their content (no upload) and the old path stays until pruned.
 
 ## Upload
 

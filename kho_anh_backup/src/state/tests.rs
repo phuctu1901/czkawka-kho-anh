@@ -338,3 +338,68 @@ fn state_survives_reopen_and_reset_clears_it() {
     assert_eq!(state.file("a.jpg").unwrap(), None);
     assert_eq!(state.meta("folder").unwrap(), None);
 }
+
+#[test]
+fn renamed_file_keeps_its_upload_and_marks_the_manifest_dirty() {
+    let state = StateStore::open_in_memory().unwrap();
+    let run = state.begin_run().unwrap();
+    let files = [
+        source("inbox/a.jpg", 100, 1),
+        source("inbox/b.jpg", 100, 2),
+        source("2024/b.jpg", 7, 3),
+    ];
+    state.plan_run(&files, run).unwrap();
+    state.begin_upload("inbox/a.jpg", &in_flight(1)).unwrap();
+    state.finish_upload(&object_id(1), "drive-1").unwrap();
+    state.begin_upload("inbox/b.jpg", &in_flight(2)).unwrap();
+    state.set_meta(META_DIRTY, "0").unwrap();
+
+    assert!(!state.rename_file("inbox/unknown.jpg", "2024/x.jpg").unwrap());
+    assert_eq!(state.meta(META_DIRTY).unwrap().as_deref(), Some("0"));
+
+    // An upload in flight follows the file without touching the manifest; the pending row in its way goes.
+    assert!(state.rename_file("inbox/b.jpg", "2024/b.jpg").unwrap());
+    assert_eq!(state.meta(META_DIRTY).unwrap().as_deref(), Some("0"));
+    let moved = state.file("2024/b.jpg").unwrap().unwrap();
+    assert_eq!(
+        (moved.size, moved.mtime_ns, moved.object_id),
+        (100, 2, Some(object_id(2)))
+    );
+    assert!(matches!(moved.state, FileState::Uploading { .. }));
+
+    assert!(state.rename_file("inbox/a.jpg", "2024/a.jpg").unwrap());
+    assert_eq!(state.meta(META_DIRTY).unwrap().as_deref(), Some("1"));
+    assert_eq!(state.file("inbox/a.jpg").unwrap(), None);
+    let paths: Vec<String> = state
+        .manifest_files()
+        .unwrap()
+        .into_iter()
+        .map(|file| file.path)
+        .collect();
+    assert_eq!(paths, ["2024/a.jpg"]);
+
+    // The next run skips it under its new name and resumes the other one.
+    let run = state.begin_run().unwrap();
+    let files = [source("2024/a.jpg", 100, 1), source("2024/b.jpg", 100, 2)];
+    assert_eq!(
+        state.plan_run(&files, run).unwrap(),
+        vec![
+            Plan::Skip,
+            Plan::Work {
+                resume: Some(object_id(2))
+            }
+        ]
+    );
+    assert!(state.files_not_seen_in(run).unwrap().is_empty());
+
+    // Renaming onto an uploaded file replaces it; its object stays on Drive as unreferenced.
+    state.finish_upload(&object_id(2), "drive-2").unwrap();
+    state.set_meta(META_DIRTY, "0").unwrap();
+    assert!(state.rename_file("2024/b.jpg", "2024/a.jpg").unwrap());
+    assert_eq!(state.meta(META_DIRTY).unwrap().as_deref(), Some("1"));
+    let files = state.manifest_files().unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].object.object_id, object_id(2));
+    assert_eq!(state.unreferenced_objects().unwrap()[0].object_id, object_id(1));
+    assert!(state.rename_file("2024/a.jpg", "2024/a.jpg").unwrap());
+}

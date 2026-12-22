@@ -18,6 +18,8 @@ use crate::{
 };
 
 const SCHEMA_VERSION: i32 = 1;
+/// Meta flag: the remote manifest no longer matches the state and must be published again.
+pub(crate) const META_DIRTY: &str = "manifest_dirty";
 
 const SCHEMA: &str = "
 CREATE TABLE files (
@@ -316,6 +318,42 @@ impl StateStore {
             params![rel_path, STATUS_FAILED, error],
         )?;
         Ok(())
+    }
+
+    /// The library file `old_rel` now lives at `new_rel` with the same content: its record (uploaded, or an
+    /// upload in flight) follows it, so the next manifest lists only the new path and nothing is read or
+    /// uploaded again. A record already at `new_rel` is replaced. Returns false when `old_rel` is unknown.
+    pub fn rename_file(&self, old_rel: &str, new_rel: &str) -> Result<bool> {
+        if old_rel == new_rel {
+            return Ok(self.file(old_rel)?.is_some());
+        }
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        let status: Option<i64> = tx
+            .query_row("SELECT status FROM files WHERE rel_path = ?1", [old_rel], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        let Some(status) = status else {
+            return Ok(false);
+        };
+        let replaced_uploaded = tx.execute(
+            "DELETE FROM files WHERE rel_path = ?1 AND status = ?2",
+            params![new_rel, STATUS_UPLOADED],
+        )?;
+        tx.execute("DELETE FROM files WHERE rel_path = ?1", [new_rel])?;
+        tx.execute(
+            "UPDATE files SET rel_path = ?2 WHERE rel_path = ?1",
+            params![old_rel, new_rel],
+        )?;
+        if status == STATUS_UPLOADED || replaced_uploaded > 0 {
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES (?1, '1') ON CONFLICT (key) DO UPDATE SET value = '1'",
+                [META_DIRTY],
+            )?;
+        }
+        tx.commit()?;
+        Ok(true)
     }
 
     /// Forgets unfinished work for files the caller no longer lists (deleted or moved before
