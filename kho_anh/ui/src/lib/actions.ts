@@ -32,8 +32,13 @@ export async function trash(ids: number[]): Promise<boolean> {
   if (!ok) return false;
   selection.remove(ids);
   emitChange({ type: 'trashed', ids });
-  toasts.show(t.toast.trashed(ids.length));
+  toastTrashed(ids);
   return true;
+}
+
+/** The app trash is the safety net, so every move into it offers the way back right away. */
+function toastTrashed(ids: number[]) {
+  toasts.withAction(t.toast.trashed(ids.length), { label: t.common.undo, run: () => void restore(ids) });
 }
 
 /** Trash from a cleanup page: the backend refuses to empty a duplicate or similar group. */
@@ -43,7 +48,7 @@ export async function cleanupTrash(tool: ScanTool, ids: number[]): Promise<boole
   if (!ok) return false;
   selection.remove(ids);
   emitChange({ type: 'trashed', ids });
-  toasts.show(t.toast.trashed(ids.length));
+  toastTrashed(ids);
   return true;
 }
 

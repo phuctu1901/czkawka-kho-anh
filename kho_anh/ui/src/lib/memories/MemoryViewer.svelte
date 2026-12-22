@@ -7,6 +7,7 @@
   import { viewer } from '../stores/viewer.svelte';
   import type { Memory } from '../types';
   import { formatDateTime } from '../utils/date';
+  import { trapFocus } from '../utils/focus';
 
   const IMAGE_MS = 5000;
 
@@ -60,6 +61,8 @@
     else if (e.key === 'ArrowRight') next();
     else if (e.key === 'ArrowLeft') prev();
     else if (e.key === ' ') {
+      // Space on a focused button presses that button.
+      if (e.target instanceof HTMLElement && e.target.closest('button')) return;
       e.preventDefault();
       paused = !paused;
     } else return;
@@ -89,17 +92,24 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="memory" role="dialog" aria-modal="true" aria-label={t.memories.title}>
+<div class="memory force-dark" role="dialog" aria-modal="true" aria-label={t.memories.title} tabindex="-1" use:trapFocus>
   <header>
     <div class="title">
       <div class="years">{memory ? t.memories.yearsAgo(memory.yearsAgo) : ''}</div>
       {#if when}<div class="date">{when.date}</div>{/if}
     </div>
     <div class="buttons">
-      <button class="icon-btn" aria-label={paused ? t.memories.play : t.memories.pause} onclick={() => (paused = !paused)}>
+      <button
+        class="icon-btn"
+        aria-label={paused ? t.memories.play : t.memories.pause}
+        title={`${paused ? t.memories.play : t.memories.pause} (${t.viewer.spaceKey})`}
+        onclick={() => (paused = !paused)}
+      >
         <Icon path={paused ? mdiPlay : mdiPause} />
       </button>
-      <button class="icon-btn" aria-label={t.common.close} onclick={onclose}><Icon path={mdiClose} /></button>
+      <button class="icon-btn" aria-label={t.common.close} title={`${t.common.close} (Esc)`} onclick={onclose}>
+        <Icon path={mdiClose} />
+      </button>
     </div>
   </header>
 
@@ -142,8 +152,8 @@
     </button>
   {/if}
 
-  <button class="side left" aria-label={t.memories.previous} onclick={prev}><Icon path={mdiChevronLeft} size={32} /></button>
-  <button class="side right" aria-label={t.memories.next} onclick={next}><Icon path={mdiChevronRight} size={32} /></button>
+  <button class="side left" aria-label={t.memories.previous} title={`${t.memories.previous} (←)`} onclick={prev}><Icon path={mdiChevronLeft} size={32} /></button>
+  <button class="side right" aria-label={t.memories.next} title={`${t.memories.next} (→)`} onclick={next}><Icon path={mdiChevronRight} size={32} /></button>
 </div>
 
 <style>
@@ -155,7 +165,11 @@
     color: #fff;
     display: flex;
     flex-direction: column;
+    outline: none;
     animation: fade 0.2s ease;
+  }
+  .memory :global(:focus-visible) {
+    outline-color: #fff;
   }
   header {
     display: flex;
@@ -164,11 +178,11 @@
   }
   .years {
     font-size: 20px;
-    font-weight: 700;
+    font-weight: 600;
   }
   .date {
     font-size: 13px;
-    opacity: 0.75;
+    color: rgba(255, 255, 255, 0.8);
   }
   .buttons {
     margin-left: auto;
@@ -217,9 +231,22 @@
     bottom: 12px;
     border: 0;
     background: transparent;
-    color: rgba(255, 255, 255, 0.6);
+    color: rgba(255, 255, 255, 0.8);
     cursor: pointer;
     font-size: 13px;
+    padding: 6px 8px;
+    border-radius: 8px;
+  }
+  .open:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.12);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .memory,
+    .stage img,
+    .stage video {
+      animation: none;
+    }
   }
   .side {
     position: absolute;

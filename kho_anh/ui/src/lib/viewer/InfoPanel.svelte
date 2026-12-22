@@ -58,14 +58,16 @@
   });
 </script>
 
-<aside class="info">
+<aside class="info" aria-label={t.info.title}>
   <header>
-    <button class="icon-btn" aria-label={t.common.close} onclick={onclose}><Icon path={mdiClose} /></button>
+    <button class="icon-btn" aria-label={t.info.close} title={`${t.info.close} (I)`} onclick={onclose}>
+      <Icon path={mdiClose} />
+    </button>
     <h2>{t.info.title}</h2>
   </header>
 
   {#if !detail}
-    <div class="center"><div class="spinner"></div></div>
+    <div class="center"><div class="spinner" role="status" aria-label={t.common.loading}></div></div>
   {:else}
     {#if detail.people.length}
       <section>
@@ -74,7 +76,7 @@
           {#each detail.people as p (p.faceId)}
             <a class="person" href={href(`/people/${p.id}`)} onclick={onnavigate}>
               <img src={mediaUrl('face', p.faceId)} alt="" loading="lazy" decoding="async" />
-              <span>{p.name ?? ''}</span>
+              <span class:unnamed={!p.name}>{p.name || t.people.unnamed}</span>
             </a>
           {/each}
         </div>
@@ -236,6 +238,7 @@
   .path {
     word-break: break-all;
     font-size: 12px;
+    line-height: 1.45;
     margin-top: 2px;
   }
   .backup {
@@ -261,6 +264,12 @@
     border-radius: 50%;
     object-fit: cover;
     background: var(--tile-bg);
+  }
+  .person:hover span {
+    color: var(--primary);
+  }
+  .person .unnamed {
+    color: var(--fg-subtle);
   }
   .person span {
     max-width: 100%;

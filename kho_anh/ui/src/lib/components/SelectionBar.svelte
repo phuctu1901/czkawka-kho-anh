@@ -29,11 +29,11 @@
   }
 </script>
 
-<div class="bar">
+<div class="bar" role="toolbar" aria-label={t.selection.label}>
   <button class="icon-btn" aria-label={t.selection.clear} title={t.selection.clear} onclick={() => selection.clear()}>
     <Icon path={mdiClose} />
   </button>
-  <span class="count">{t.selection.count(selection.size)}</span>
+  <span class="count" role="status">{t.selection.count(selection.size)}</span>
   <div class="actions">
     {#if ctx.kind === 'trash'}
       <button class="btn ghost" disabled={busy} onclick={() => act(() => actions.restore(selection.ids))}>
@@ -90,13 +90,12 @@
     font-size: 16px;
     font-weight: 600;
     color: var(--primary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
   .actions {
     margin-left: auto;
     display: flex;
     gap: 4px;
-  }
-  .danger-text {
-    color: var(--danger);
   }
 </style>

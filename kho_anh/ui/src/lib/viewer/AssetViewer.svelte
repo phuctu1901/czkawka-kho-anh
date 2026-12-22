@@ -4,10 +4,10 @@
     mdiArrowLeft,
     mdiChevronLeft,
     mdiChevronRight,
-    mdiCloudOffOutline,
     mdiDeleteForeverOutline,
     mdiDeleteOutline,
     mdiFolderSearchOutline,
+    mdiHarddiskRemove,
     mdiHeart,
     mdiHeartOutline,
     mdiHistory,
@@ -28,6 +28,8 @@
   import { toasts } from '../stores/toasts.svelte';
   import { viewer } from '../stores/viewer.svelte';
   import type { AssetDetail, AssetSummary } from '../types';
+  import { formatDateTime } from '../utils/date';
+  import { isTyping, trapFocus } from '../utils/focus';
   import InfoPanel from './InfoPanel.svelte';
   import { ZoomState } from './zoom.svelte';
 
@@ -59,6 +61,7 @@
   const zoom = new ZoomState();
 
   const ext = $derived(detail?.fileName.split('.').pop()?.toLowerCase() ?? '');
+  const when = $derived(formatDateTime(asset.takenAt));
 
   // ---- per-asset loading ----
   $effect(() => {
@@ -205,10 +208,11 @@
 
   // ---- keyboard ----
   function onKeydown(e: KeyboardEvent) {
-    if (dialogs.anyOpen) return;
-    const target = e.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    if (dialogs.anyOpen || isTyping(e.target)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Space on a focused button or the video controls belongs to that control.
+    const onControl = e.target instanceof HTMLElement && !!e.target.closest('button, a, video');
+    if (e.key === ' ' && onControl) return;
     switch (e.key) {
       case 'ArrowLeft':
         e.preventDefault();
@@ -224,10 +228,22 @@
         else close();
         break;
       case 'f':
+      case 'F':
         if (ctx.kind !== 'trash') toggleFavorite();
         break;
       case 'i':
+      case 'I':
         toggleInfo();
+        break;
+      case '+':
+      case '=':
+        if (asset.kind === 'image') zoomButton(1.6);
+        break;
+      case '-':
+        if (asset.kind === 'image') zoomButton(1 / 1.6);
+        break;
+      case '0':
+        zoom.reset();
         break;
       case 'Delete':
       case 'Backspace':
@@ -384,26 +400,43 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="viewer" role="dialog" aria-modal="true" aria-label={detail?.fileName ?? ''}>
+<!-- Always dark, whatever the app theme: the photo is the only bright thing on screen. -->
+<div
+  class="viewer force-dark"
+  role="dialog"
+  aria-modal="true"
+  aria-label={detail?.fileName || t.viewer.label}
+  tabindex="-1"
+  use:trapFocus
+>
   <div class="main">
     <div class="bar">
-      <button class="icon-btn" aria-label={t.viewer.close} title={t.viewer.close} onclick={close}>
+      <button class="icon-btn" aria-label={t.viewer.close} title={`${t.viewer.close} (Esc)`} onclick={close}>
         <Icon path={mdiArrowLeft} />
       </button>
+      <div class="caption">
+        {#if when}
+          <span class="when">{when.date}</span>
+          <span class="time">{when.time}</span>
+        {:else}
+          <span class="when">{t.info.noDate}</span>
+        {/if}
+      </div>
       <div class="bar-right">
         {#if asset.kind === 'image'}
-          <button class="icon-btn" title={t.viewer.zoomOut} aria-label={t.viewer.zoomOut} disabled={!zoom.zoomed} onclick={() => zoomButton(1 / 1.6)}>
+          <button class="icon-btn" title={`${t.viewer.zoomOut} (−)`} aria-label={t.viewer.zoomOut} disabled={!zoom.zoomed} onclick={() => zoomButton(1 / 1.6)}>
             <Icon path={mdiMagnifyMinusOutline} />
           </button>
-          <button class="icon-btn" title={t.viewer.zoomIn} aria-label={t.viewer.zoomIn} onclick={() => zoomButton(1.6)}>
+          <button class="icon-btn" title={`${t.viewer.zoomIn} (+)`} aria-label={t.viewer.zoomIn} onclick={() => zoomButton(1.6)}>
             <Icon path={mdiMagnifyPlusOutline} />
           </button>
+          <span class="sep"></span>
         {/if}
         {#if asset.livePhotoVideoId != null}
           <button
             class="icon-btn"
             class:on={livePlaying}
-            title={livePlaying ? t.viewer.stopLive : t.viewer.playLive}
+            title={`${livePlaying ? t.viewer.stopLive : t.viewer.playLive} (${t.viewer.spaceKey})`}
             aria-label={livePlaying ? t.viewer.stopLive : t.viewer.playLive}
             onclick={toggleLive}
           >
@@ -413,8 +446,10 @@
         {#if ctx.kind !== 'trash'}
           <button
             class="icon-btn"
-            title={`${asset.favorite ? t.viewer.unfavorite : t.viewer.favorite} (f)`}
+            class:fav={asset.favorite}
+            title={`${asset.favorite ? t.viewer.unfavorite : t.viewer.favorite} (F)`}
             aria-label={asset.favorite ? t.viewer.unfavorite : t.viewer.favorite}
+            aria-pressed={asset.favorite}
             disabled={busy}
             onclick={toggleFavorite}
           >
@@ -427,24 +462,32 @@
         <button
           class="icon-btn"
           class:on={showInfo}
-          title={`${t.viewer.info} (i)`}
+          title={`${t.viewer.info} (I)`}
           aria-label={t.viewer.info}
+          aria-pressed={showInfo}
           onclick={toggleInfo}
         >
           <Icon path={mdiInformationOutline} />
         </button>
-        <button class="icon-btn" title={t.viewer.reveal} aria-label={t.viewer.reveal} onclick={() => actions.revealInFinder(asset.id)}>
+        <button
+          class="icon-btn"
+          title={asset.offline ? t.viewer.revealOffline : t.viewer.reveal}
+          aria-label={t.viewer.reveal}
+          disabled={asset.offline}
+          onclick={() => actions.revealInFinder(asset.id)}
+        >
           <Icon path={mdiFolderSearchOutline} />
         </button>
+        <span class="sep"></span>
         {#if ctx.kind === 'trash'}
           <button class="icon-btn" title={t.viewer.restore} aria-label={t.viewer.restore} disabled={busy} onclick={restore}>
             <Icon path={mdiHistory} />
           </button>
-          <button class="icon-btn" title={t.selection.deleteForever} aria-label={t.selection.deleteForever} disabled={busy} onclick={deleteForever}>
+          <button class="icon-btn" title={`${t.selection.deleteForever} (⌫)`} aria-label={t.selection.deleteForever} disabled={busy} onclick={deleteForever}>
             <Icon path={mdiDeleteForeverOutline} />
           </button>
         {:else}
-          <button class="icon-btn" title={t.viewer.trash} aria-label={t.viewer.trash} disabled={busy} onclick={trash}>
+          <button class="icon-btn" title={`${t.viewer.trash} (⌫)`} aria-label={t.viewer.trash} disabled={busy} onclick={trash}>
             <Icon path={mdiDeleteOutline} />
           </button>
         {/if}
@@ -513,21 +556,24 @@
       {/if}
 
       {#if asset.offline}
-        <div class="notice"><Icon path={mdiCloudOffOutline} size={20} />{t.viewer.offline}</div>
+        <div class="notice" role="status">
+          <Icon path={mdiHarddiskRemove} size={20} />
+          <span>{asset.kind === 'video' ? t.viewer.offlineVideo : t.viewer.offline}</span>
+        </div>
       {:else if asset.broken || fullFailed}
-        <div class="notice">
+        <div class="notice" role="status">
           <Icon path={mdiAlertCircleOutline} size={20} />{asset.broken ? t.viewer.broken : t.viewer.loadError}
         </div>
       {/if}
     </div>
 
     {#if prev}
-      <button class="nav prev" aria-label={t.viewer.previous} title={t.viewer.previous} onclick={() => go(-1)}>
+      <button class="nav prev" aria-label={t.viewer.previous} title={`${t.viewer.previous} (←)`} onclick={() => go(-1)}>
         <Icon path={mdiChevronLeft} size={32} />
       </button>
     {/if}
     {#if next}
-      <button class="nav next" aria-label={t.viewer.next} title={t.viewer.next} onclick={() => go(1)}>
+      <button class="nav next" aria-label={t.viewer.next} title={`${t.viewer.next} (→)`} onclick={() => go(1)}>
         <Icon path={mdiChevronRight} size={32} />
       </button>
     {/if}
@@ -546,7 +592,11 @@
     display: flex;
     background: #000;
     color: #fff;
+    outline: none;
     animation: fade 0.15s ease;
+  }
+  .viewer :global(:focus-visible) {
+    outline-color: #fff;
   }
   .main {
     position: relative;
@@ -566,10 +616,41 @@
     padding: 0 12px;
     background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent);
   }
+  .caption {
+    min-width: 0;
+    margin-left: 8px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  }
+  .when {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .time {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.8);
+    font-variant-numeric: tabular-nums;
+  }
   .bar-right {
     margin-left: auto;
+    flex: none;
     display: flex;
+    align-items: center;
     gap: 2px;
+  }
+  .sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 6px;
+    background: rgba(255, 255, 255, 0.24);
+  }
+  .bar .icon-btn.fav {
+    color: #ff8a80;
   }
   .bar .icon-btn:hover:not(:disabled),
   .bar .icon-btn.on {
@@ -592,7 +673,7 @@
     position: absolute;
     inset: 0;
     transform-origin: center center;
-    transition: transform 0.18s ease-out;
+    transition: transform 0.2s var(--ease-out);
     will-change: transform;
   }
   .zoomable.live {
@@ -631,11 +712,15 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    max-width: min(560px, calc(100% - 48px));
     padding: 10px 16px;
     border-radius: 12px;
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.78);
     color: #ffcc80;
     font-weight: 500;
+  }
+  .notice :global(svg) {
+    flex: none;
   }
   .nav {
     position: absolute;
@@ -654,8 +739,19 @@
     opacity: 0;
     transition: opacity 0.15s;
   }
-  .main:hover .nav {
+  .main:hover .nav,
+  .nav:focus-visible {
     opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .viewer {
+      animation: none;
+    }
+    .zoomable,
+    .full,
+    .nav {
+      transition: none;
+    }
   }
   .nav:hover {
     background: rgba(255, 255, 255, 0.2);

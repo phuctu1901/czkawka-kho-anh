@@ -330,6 +330,27 @@ export class TimelineModel {
     return null;
   }
 
+  /** Top and height (within the bucket area) of an asset tile, if loaded. */
+  assetBox(id: number): { top: number; height: number } | null {
+    for (const b of this.buckets) {
+      if (!b.days) continue;
+      for (const d of b.days) {
+        const i = d.assets.findIndex((a) => a.id === id);
+        if (i >= 0) return { top: b.top + d.top + DAY_HEADER + d.boxes[i].top, height: d.boxes[i].height };
+      }
+    }
+    return null;
+  }
+
+  /** Tries again for a month whose photos failed to load. */
+  retry(key: string) {
+    const i = this.buckets.findIndex((b) => b.key === key);
+    if (i < 0) return;
+    this.buckets[i].failed = false;
+    this.rev++;
+    void this.ensureLoaded(i);
+  }
+
   /** Absolute y (within the bucket area) of an asset tile, if loaded. */
   assetY(id: number): number | null {
     for (const b of this.buckets) {

@@ -3,7 +3,7 @@
     mdiAlertCircleOutline,
     mdiCheckCircle,
     mdiCircleOutline,
-    mdiCloudOffOutline,
+    mdiHarddiskRemove,
     mdiHeart,
     mdiMotionPlayOutline,
     mdiPlay,
@@ -22,6 +22,8 @@
     height,
     selected,
     selecting,
+    focusable = false,
+    label = '',
     ontoggle,
     onopen,
   }: {
@@ -32,7 +34,11 @@
     height: number;
     selected: boolean;
     selecting: boolean;
-    ontoggle: (asset: AssetSummary, e: MouseEvent | PointerEvent) => void;
+    /** The grid's single tab stop; arrow keys move it (roving tabindex). */
+    focusable?: boolean;
+    /** Spoken context, normally the day the photo belongs to. */
+    label?: string;
+    ontoggle: (asset: AssetSummary, e: { shiftKey: boolean }) => void;
     onopen: (asset: AssetSummary) => void;
   } = $props();
 
@@ -88,6 +94,28 @@
     e.stopPropagation();
     ontoggle(asset, e);
   }
+
+  function onKeydown(e: KeyboardEvent) {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      onopen(asset);
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      ontoggle(asset, e);
+    }
+  }
+
+  const spoken = $derived(
+    [
+      asset.kind === 'video' ? t.tile.video : t.tile.photo,
+      label,
+      asset.favorite ? t.tile.favorite : '',
+      asset.offline ? t.tile.offline : asset.broken ? t.tile.broken : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
+  );
 </script>
 
 <div
@@ -96,15 +124,17 @@
   class:selecting
   style="transform: translate({left}px, {top}px); width: {width}px; height: {height}px"
   role="button"
-  tabindex="-1"
-  aria-pressed={selected}
+  tabindex={focusable ? 0 : -1}
+  data-asset-id={asset.id}
+  aria-label={spoken}
+  aria-pressed={selecting ? selected : undefined}
   onpointerenter={onEnter}
   onpointerleave={onLeave}
   onpointerdown={onPointerDown}
   onpointerup={onPointerUp}
   onpointercancel={onPointerUp}
   onclick={onClick}
-  onkeydown={(e) => e.key === 'Enter' && onopen(asset)}
+  onkeydown={onKeydown}
 >
   <div class="media">
     {#if !failed && !asset.broken}
@@ -125,39 +155,40 @@
       <!-- svelte-ignore a11y_media_has_caption -->
       <video src={mediaUrl('original', previewVideoId)} muted autoplay loop playsinline></video>
     {/if}
-  </div>
 
-  <div class="shade" class:show={hovering || selecting}></div>
+    <div class="shade" class:show={hovering || selecting}></div>
+
+    <div class="badges-top">
+      {#if asset.kind === 'video'}
+        <span class="badge">{formatDuration(asset.durationMs)}<Icon path={mdiPlay} size={18} /></span>
+      {:else if asset.livePhotoVideoId != null}
+        <span class="badge" title={t.tile.livePhoto}><Icon path={mdiMotionPlayOutline} size={18} /></span>
+      {/if}
+    </div>
+
+    <div class="badges-bottom">
+      {#if asset.favorite}
+        <span class="badge" title={t.tile.favorite}><Icon path={mdiHeart} size={18} /></span>
+      {/if}
+      {#if asset.offline}
+        <span class="badge warn offline" title={t.tile.offline}><Icon path={mdiHarddiskRemove} size={18} /></span>
+      {:else if asset.broken}
+        <span class="badge warn" title={t.tile.broken}><Icon path={mdiAlertCircleOutline} size={18} /></span>
+      {/if}
+    </div>
+  </div>
 
   <button
     class="check"
     class:show={hovering || selecting || selected}
-    title={t.tile.select}
-    aria-label={t.tile.select}
+    tabindex="-1"
+    title={selected ? t.tile.deselect : t.tile.select}
+    aria-label={selected ? t.tile.deselect : t.tile.select}
     onclick={onCheck}
     onpointerdown={(e) => e.stopPropagation()}
   >
     <Icon path={selected ? mdiCheckCircle : mdiCircleOutline} size={24} />
   </button>
-
-  <div class="badges-top">
-    {#if asset.kind === 'video'}
-      <span class="badge">{formatDuration(asset.durationMs)}<Icon path={mdiPlay} size={18} /></span>
-    {:else if asset.livePhotoVideoId != null}
-      <span class="badge" title={t.tile.livePhoto}><Icon path={mdiMotionPlayOutline} size={18} /></span>
-    {/if}
-  </div>
-
-  <div class="badges-bottom">
-    {#if asset.favorite}
-      <span class="badge" title={t.tile.favorite}><Icon path={mdiHeart} size={18} /></span>
-    {/if}
-    {#if asset.offline}
-      <span class="badge warn" title={t.tile.offline}><Icon path={mdiCloudOffOutline} size={18} /></span>
-    {:else if asset.broken}
-      <span class="badge warn" title={t.tile.broken}><Icon path={mdiAlertCircleOutline} size={18} /></span>
-    {/if}
-  </div>
 </div>
 
 <style>
@@ -170,14 +201,26 @@
     content-visibility: auto;
     outline: none;
   }
+  /* `contain: strict` clips an outer outline, so the focus ring is drawn inside the tile. */
+  .tile:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--primary);
+    box-shadow: inset 0 0 0 2px #fff;
+    pointer-events: none;
+  }
+  .tile:focus-visible .check {
+    opacity: 1;
+  }
   .media {
     position: absolute;
     inset: 0;
     background: var(--tile-bg);
     overflow: hidden;
     transition:
-      transform 0.15s ease,
-      border-radius 0.15s ease;
+      transform 0.18s var(--ease-out),
+      border-radius 0.18s var(--ease-out);
   }
   .selected .media {
     transform: scale(0.86);
@@ -265,5 +308,16 @@
   }
   .badge.warn {
     color: #ffcc80;
+  }
+  /* With the whole library drive unplugged the shell says so once; a mark on every photo is noise. */
+  :global(.drive-offline) .badge.offline {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .media,
+    .shade,
+    .check {
+      transition: none;
+    }
   }
 </style>

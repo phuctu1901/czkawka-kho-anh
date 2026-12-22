@@ -36,6 +36,8 @@
     for (const b of model.buckets) {
       const y = (b.top / total) * height;
       if (b.year !== prevYear && b.year != null && y - lastLabel >= 24) {
+        // A dot right above a year label reads as part of it.
+        if (out.length && !out[out.length - 1].year && y - out[out.length - 1].y < 12) out.pop();
         out.push({ y, year: b.year });
         lastLabel = y;
         lastDot = y;
@@ -94,6 +96,29 @@
     dragging = false;
     (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
   }
+
+  const currentIndex = $derived.by(() => {
+    void model.rev;
+    return model.bucketIndexAt(viewTop + viewHeight * 0.1);
+  });
+
+  /** Keyboard: arrows step by month, Page Up/Down by year, Home/End to either end. */
+  function onKeydown(e: KeyboardEvent) {
+    const list = model.buckets;
+    let i = currentIndex;
+    if (e.key === 'ArrowDown') i++;
+    else if (e.key === 'ArrowUp') i--;
+    else if (e.key === 'Home') i = 0;
+    else if (e.key === 'End') i = list.length - 1;
+    else if (e.key === 'PageDown' || e.key === 'PageUp') {
+      const dir = e.key === 'PageDown' ? 1 : -1;
+      const year = list[i]?.year;
+      while (list[i + dir] && list[i]?.year === year) i += dir;
+    } else return;
+    e.preventDefault();
+    const target = list[Math.min(list.length - 1, Math.max(0, i))];
+    if (target) onseek(target.top);
+  }
 </script>
 
 <div
@@ -101,11 +126,14 @@
   class:active={hoverY != null || dragging || scrolling}
   bind:clientHeight={height}
   role="slider"
-  aria-label={currentLabel}
-  aria-valuenow={Math.round(indicatorY)}
+  aria-label={t.timeline.scrubber}
+  aria-orientation="vertical"
+  aria-valuenow={currentIndex}
   aria-valuemin={0}
-  aria-valuemax={height}
-  tabindex="-1"
+  aria-valuemax={Math.max(0, model.buckets.length - 1)}
+  aria-valuetext={currentLabel}
+  tabindex="0"
+  onkeydown={onKeydown}
   onpointerdown={onDown}
   onpointermove={onMove}
   onpointerup={onUp}
@@ -136,14 +164,18 @@
 <style>
   .scrubber {
     position: absolute;
-    top: 8px;
-    bottom: 8px;
+    top: 12px;
+    bottom: 12px;
     right: 0;
     width: 64px;
     cursor: row-resize;
     touch-action: none;
     z-index: 5;
     user-select: none;
+  }
+  .scrubber:focus-visible {
+    outline-offset: -2px;
+    border-radius: 8px;
   }
   .year,
   .dot {
@@ -156,8 +188,9 @@
     font-size: 11px;
     font-weight: 600;
     color: var(--fg-muted);
-    margin-top: -2px;
+    margin-top: -5px;
     line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
   .dot {
     width: 4px;
@@ -165,27 +198,29 @@
     border-radius: 50%;
     background: var(--fg-subtle);
     opacity: 0.5;
-    right: 18px;
+    right: 24px;
+    margin-top: -2px;
   }
   .indicator,
   .hover {
     position: absolute;
     top: 0;
     right: 0;
-    width: 40px;
-    height: 2px;
+    width: 8px;
+    height: 3px;
+    margin-top: -1px;
+    border-radius: 2px 0 0 2px;
     background: var(--primary);
     pointer-events: none;
   }
   .hover {
     background: var(--fg-muted);
-    width: 52px;
   }
   .label {
     position: absolute;
     right: 100%;
     top: -14px;
-    margin-right: 6px;
+    margin-right: 48px;
     white-space: nowrap;
     background: var(--bg-elevated);
     color: var(--fg);
