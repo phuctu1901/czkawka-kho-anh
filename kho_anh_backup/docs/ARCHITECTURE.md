@@ -164,6 +164,33 @@ plaintext while hashing, compare BLAKE3 and size with the manifest, then rename 
 sharing an object are copied locally. An existing identical file is skipped; an existing different file is reported
 as a conflict and left alone. Manifest paths are validated so they cannot leave the target. Running again continues.
 
+## Restoring the app database on a new Mac
+
+The library database (albums, favorites, people, trash state, the index itself) travels as the snapshot in `db/`.
+`RestoreEngine::restore_db_snapshot(manifest, destination)` writes it as a plain SQLite file, verified against the
+BLAKE3 in the manifest; it never replaces an existing different file. The app exposes it as the command
+`restore_library_snapshot(target)`, which writes `<target>/library-restored-<YYYYMMDD-HHMMSS>.db` (the time the
+snapshot was taken) and refuses the app data folder and the library, so the live database is never touched.
+
+Adopting the snapshot is a manual, deliberate step:
+
+1. On the new Mac install the app, enter the same OAuth client (Client ID and secret), sign in to Google and import
+   the recovery code. Restore the photos into a folder (`restore_start`), then the snapshot into any other folder.
+2. Quit Kho Anh (Cmd+Q; check that no `kho_anh` process is left).
+3. In `~/Library/Application Support/vn.khoanh.app/` move `library.db`, `library.db-wal` and `library.db-shm` away
+   (keep them as a fallback), then copy the restored file there as `library.db`. Do not copy a `-wal` or `-shm`.
+   Leave `backup-state.db` alone: it is a cache that rebuilds itself from the remote manifest.
+4. Put the restored photos at the same absolute path the library had on the old Mac before starting the app (for
+   example an external drive with the same volume name and folder). The index stores absolute paths: rows whose
+   files are found keep their albums, favorites and people; rows whose root folder is missing are only shown as
+   offline. Do NOT point the library folder in Settings at another path to "fix" this: rows outside the configured
+   folders are dropped by the next scan, and the files would be indexed as new pictures without their albums.
+5. Start the app and run "Quet thu vien". Thumbnails are rebuilt; AI results are in the database and are kept.
+
+The snapshot is as old as the last finished backup run (`backup_remote_summary().snapshotAt`); changes made after it
+are not in it. A snapshot written by a newer app version than the one installed must not be adopted: update the app
+first (the schema version is `PRAGMA user_version`).
+
 ## OAuth
 
 Installed-app flow with PKCE (S256) and a loopback listener on `127.0.0.1:<random port>`; callbacks without the

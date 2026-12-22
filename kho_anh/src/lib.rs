@@ -197,6 +197,8 @@ pub fn run() {
             commands::restore_start,
             commands::restore_status,
             commands::restore_stop,
+            commands::restore_library_snapshot,
+            commands::backup_remote_summary,
             commands::cleanup_start,
             commands::cleanup_stop,
             commands::cleanup_status,

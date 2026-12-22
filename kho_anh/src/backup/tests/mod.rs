@@ -16,9 +16,10 @@ use kho_anh_ml::Backend;
 
 mod organize;
 mod priority;
+mod snapshot;
 
 use self::fake::FakeDrive;
-use super::{BackupService, BackupState, BackupStatus, BrowserOpener, Stage};
+use super::{BackupService, BackupState, BackupStatus, BrowserOpener, RemoteSummary, Stage};
 use crate::{library::Library, ml::MlEngine, scan::tests::TestLibrary};
 
 // The fake Google OAuth and Drive server is the one `kho_anh_backup` tests itself against; that crate does not

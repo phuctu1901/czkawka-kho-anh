@@ -21,7 +21,7 @@ use crate::{
 const STATE_REFRESH: Duration = Duration::from_secs(5);
 const QUIET_STEP: Duration = Duration::from_millis(100);
 
-fn local_time(unix_seconds: i64) -> Option<String> {
+pub(super) fn local_time(unix_seconds: i64) -> Option<String> {
     Some(
         chrono::DateTime::from_timestamp(unix_seconds, 0)?
             .with_timezone(&chrono::Local)

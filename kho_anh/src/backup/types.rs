@@ -70,6 +70,20 @@ pub struct RestoreStatus {
     pub errors: Vec<String>,
 }
 
+/// What the remote index says is on Drive.
+#[derive(Serialize, Clone, Default, PartialEq, Eq, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteSummary {
+    /// Library files a full restore would write.
+    pub files: u64,
+    /// Their size, before encryption.
+    pub bytes: u64,
+    /// 0 when the account holds no backup.
+    pub manifest_generation: u64,
+    /// When the stored database snapshot was taken, local wall-clock time `YYYY-MM-DDTHH:MM:SS`.
+    pub snapshot_at: Option<String>,
+}
+
 /// `AssetDetail.backupState`.
 #[derive(Serialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]

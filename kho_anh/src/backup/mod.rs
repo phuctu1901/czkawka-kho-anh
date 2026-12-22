@@ -31,7 +31,7 @@ use kho_anh_backup::{
 };
 
 pub(crate) use self::moves::BackupMoves;
-pub use self::types::{BackupConfig, BackupState, BackupStatus, RestoreStatus, Stage, backup_error};
+pub use self::types::{BackupConfig, BackupState, BackupStatus, RemoteSummary, RestoreStatus, Stage, backup_error};
 use crate::{
     db::Db,
     error::{KhoError, KhoResult},

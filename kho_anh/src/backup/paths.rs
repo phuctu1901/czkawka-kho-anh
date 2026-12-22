@@ -103,6 +103,27 @@ pub fn check_restore_target(target: &str, roots: &[String]) -> KhoResult<PathBuf
     Ok(path.to_path_buf())
 }
 
+/// Checks the folder a database snapshot is restored into: an absolute path that is neither the app data
+/// folder (the live database) nor inside it or a library root. The folder may be new.
+pub fn check_snapshot_target(target: &str, data_dir: &Path, roots: &[String]) -> KhoResult<PathBuf> {
+    let refuse = |reason: &str| Err(KhoError::Message(format!("{reason}: {target}")));
+    let path = Path::new(target.trim());
+    if !path.is_absolute() || path.components().any(|part| matches!(part, Component::ParentDir)) {
+        return refuse("Thư mục lưu bản chụp phải là đường dẫn đầy đủ");
+    }
+    let real = resolved(path);
+    if real.starts_with(resolved(data_dir)) {
+        return refuse("Không khôi phục bản chụp vào thư mục dữ liệu của ứng dụng, hãy chọn thư mục khác");
+    }
+    if roots.iter().any(|root| real.starts_with(resolved(Path::new(root)))) {
+        return refuse("Không khôi phục bản chụp vào thư mục thư viện, hãy chọn thư mục khác");
+    }
+    if path.exists() && !path.is_dir() {
+        return refuse("Nơi lưu bản chụp phải là một thư mục");
+    }
+    Ok(path.to_path_buf())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

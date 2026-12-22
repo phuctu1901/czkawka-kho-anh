@@ -7,7 +7,7 @@ use kho_anh_iphone::{ImportPlan, ImportRecord, ImportStatus, PhoneDevice, UndoRe
 use tauri::State;
 
 use crate::{
-    backup::{BackupConfig, BackupStatus, RestoreStatus},
+    backup::{BackupConfig, BackupStatus, RemoteSummary, RestoreStatus},
     cleanup::types::{
         BrokenFilter, BrokenItemsPage, CleanupOptions, CleanupStatus, CleanupTool, DuplicateGroupsPage, OrganizeItem,
         OrganizeLastPlan, OrganizeOptions, OrganizePlan, OrganizeRecord, OrganizeUndoResult, SimilarGroupsPage,
@@ -294,6 +294,16 @@ pub async fn backup_status(library: Lib<'_>) -> CommandResult<BackupStatus> {
 #[tauri::command(rename_all = "camelCase")]
 pub async fn restore_start(library: Lib<'_>, target: String, ids: Option<Vec<i64>>) -> CommandResult<()> {
     blocking_shared(&library, move |l| l.start_restore(&target, ids.as_deref())).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn restore_library_snapshot(library: Lib<'_>, target: String) -> CommandResult<String> {
+    blocking(&library, move |l| l.restore_library_snapshot(&target)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn backup_remote_summary(library: Lib<'_>) -> CommandResult<RemoteSummary> {
+    blocking(&library, Library::backup_remote_summary).await
 }
 
 #[tauri::command(rename_all = "camelCase")]
