@@ -1,9 +1,19 @@
 <script lang="ts">
-  import { mdiClose, mdiFolderOutline, mdiFolderPlusOutline, mdiRefresh, mdiCreationOutline } from '@mdi/js';
+  import {
+    mdiClose,
+    mdiCreationOutline,
+    mdiFolderOutline,
+    mdiFolderPlusOutline,
+    mdiHarddiskRemove,
+    mdiRefresh,
+  } from '@mdi/js';
   import { errorMessage } from '../lib/api';
   import Icon from '../lib/components/Icon.svelte';
+  import Progress from '../lib/components/Progress.svelte';
   import { pickFolder } from '../lib/folderPicker';
   import { t } from '../lib/i18n';
+  import { confirmDialog } from '../lib/stores/dialogs.svelte';
+  import { jobs } from '../lib/stores/jobs.svelte';
   import { library } from '../lib/stores/library.svelte';
   import { theme, type ThemePref } from '../lib/stores/theme.svelte';
   import { toasts } from '../lib/stores/toasts.svelte';
@@ -19,7 +29,8 @@
   );
   const status = $derived(library.status);
   const ml = $derived(library.ml);
-  const pct = $derived(status && status.total > 0 ? (status.done / status.total) * 100 : 0);
+  const offline = $derived(new Set(status?.offlineRoots ?? []));
+  const removed = $derived(library.roots.filter((r) => !draft.includes(r)));
 
   function addRoot(path: string) {
     const p = path.trim();
@@ -32,6 +43,16 @@
   }
 
   async function save() {
+    // Dropping a folder hides its photos from the app; make that a deliberate step.
+    if (removed.length) {
+      const ok = await confirmDialog({
+        title: t.settings.removeTitle(removed.length),
+        body: `${t.settings.removeBody}\n\n${removed.join('\n')}`,
+        confirmLabel: t.settings.removeConfirm,
+        danger: true,
+      });
+      if (!ok) return;
+    }
     saving = true;
     try {
       await library.setRoots(draft);
@@ -65,10 +86,17 @@
           <li>
             <Icon path={mdiFolderOutline} size={20} />
             <span class="path selectable" title={root}>{root}</span>
+            {#if offline.has(root)}
+              <span class="pill warn" title={t.shell.offlineLong}>
+                <Icon path={mdiHarddiskRemove} size={14} />{t.settings.rootOffline}
+              </span>
+            {:else if !library.roots.includes(root)}
+              <span class="pill">{t.settings.rootNew}</span>
+            {/if}
             <button
               class="icon-btn"
               title={t.settings.remove}
-              aria-label={t.settings.remove}
+              aria-label={`${t.settings.remove}: ${root}`}
               onclick={() => (draft = draft.filter((r) => r !== root))}
             >
               <Icon path={mdiClose} size={18} />
@@ -97,10 +125,14 @@
       <div class="row actions">
         {#if dirty}
           <button class="btn primary" disabled={saving} onclick={save}>{t.settings.saveAndScan}</button>
+          <button class="btn ghost" disabled={saving} onclick={() => (draft = [...library.roots])}>
+            {t.settings.discard}
+          </button>
         {/if}
         <button
           class="btn"
           disabled={!library.roots.length || status?.running || dirty}
+          title={dirty ? t.settings.scanAfterSave : undefined}
           onclick={() => library.scan()}
         >
           <Icon path={mdiRefresh} size={20} />
@@ -113,13 +145,17 @@
           {#if status.running}
             <div class="status-line">
               <span>{t.settings.stage[status.stage]}</span>
-              {#if status.total > 0}
-                <span class="muted">
-                  {status.done.toLocaleString(t.locale)} / {status.total.toLocaleString(t.locale)}
-                </span>
-              {/if}
+              <span class="muted tabular">
+                {#if status.total > 0}{t.jobs.files(status.done, status.total)}{/if}
+                {#if jobs.etaText('index')}· {jobs.etaText('index')}{/if}
+              </span>
             </div>
-            <div class="progress"><div style="width: {pct}%"></div></div>
+            <Progress
+              value={status.total > 0 ? status.done / status.total : null}
+              label={t.settings.stage[status.stage]}
+              text={status.total > 0 ? t.jobs.files(status.done, status.total) : undefined}
+            />
+            <div class="muted small">{t.settings.scanBackground}</div>
           {/if}
           <div class="muted small">
             {t.settings.assets(status.assetCount)} ·
@@ -143,18 +179,26 @@
             <div class="muted small">
               {t.settings.aiDownloading(formatBytes(ml.downloadedBytes), formatBytes(ml.totalBytes))}
             </div>
-            <div class="progress">
-              <div style="width: {ml.totalBytes ? (ml.downloadedBytes / ml.totalBytes) * 100 : 0}%"></div>
-            </div>
+            <Progress
+              value={ml.totalBytes ? ml.downloadedBytes / ml.totalBytes : null}
+              label={t.jobs.aiDownloading}
+              text={`${formatBytes(ml.downloadedBytes)} / ${formatBytes(ml.totalBytes)}`}
+            />
           {/if}
           {#if ml.preparing}
             <div class="muted small">{t.settings.aiPreparing}</div>
+            <Progress value={null} label={t.jobs.aiPreparing} />
           {/if}
           {#if ml.modelsReady && ml.total > 0}
-            <div class="muted small">{t.settings.aiClip(ml.clipDone, ml.total)}</div>
-            <div class="progress"><div style="width: {(ml.clipDone / ml.total) * 100}%"></div></div>
-            <div class="muted small">{t.settings.aiFaces(ml.facesDone, ml.total)}</div>
-            <div class="progress"><div style="width: {(ml.facesDone / ml.total) * 100}%"></div></div>
+            <div class="muted small tabular">{t.settings.aiClip(ml.clipDone, ml.total)}</div>
+            <Progress value={ml.clipDone / ml.total} label={t.settings.aiClip(ml.clipDone, ml.total)} />
+            <div class="muted small tabular">{t.settings.aiFaces(ml.facesDone, ml.total)}</div>
+            <Progress value={ml.facesDone / ml.total} label={t.settings.aiFaces(ml.facesDone, ml.total)} />
+            {#if ml.running}
+              <div class="muted small">
+                {jobs.etaText('ai') ? `${jobs.etaText('ai')}. ` : ''}{t.settings.aiBackground}
+              </div>
+            {/if}
           {/if}
         </div>
         <div class="row actions">
@@ -171,7 +215,7 @@
           </button>
         </div>
       {:else}
-        <div class="spinner"></div>
+        <div class="spinner" role="status" aria-label={t.common.loading}></div>
       {/if}
     </section>
 
@@ -277,6 +321,10 @@
     border-radius: 12px;
     border: 1px solid var(--border);
     cursor: pointer;
+  }
+  .theme-opt:focus-within {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
   .theme-opt.on {
     border-color: var(--primary);

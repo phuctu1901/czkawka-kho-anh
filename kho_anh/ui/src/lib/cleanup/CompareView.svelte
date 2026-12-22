@@ -5,6 +5,7 @@
   import { t } from '../i18n';
   import type { GroupAsset } from '../types';
   import { formatShortDate } from '../utils/date';
+  import { trapFocus } from '../utils/focus';
   import { formatBytes } from '../utils/format';
   import { ZoomState } from '../viewer/zoom.svelte';
   import PathText from './PathText.svelte';
@@ -165,14 +166,21 @@
 {/snippet}
 
 {#if left && right}
-  <div class="compare" role="dialog" aria-modal="true" aria-label={t.cleanup.compareTitle}>
+  <div
+    class="compare force-dark"
+    role="dialog"
+    aria-modal="true"
+    aria-label={t.cleanup.compareTitle}
+    tabindex="-1"
+    use:trapFocus
+  >
     <header>
       <h2>{t.cleanup.compareTitle}</h2>
       <span class="hint">{t.cleanup.compareHint}</span>
       <button class="icon-btn" title={t.cleanup.resetZoom} aria-label={t.cleanup.resetZoom} disabled={!zoom.zoomed} onclick={() => zoom.reset()}>
         <Icon path={mdiFitToScreenOutline} />
       </button>
-      <button class="icon-btn" title={t.common.close} aria-label={t.common.close} onclick={onclose}>
+      <button class="icon-btn" title={`${t.common.close} (Esc)`} aria-label={t.common.close} onclick={onclose}>
         <Icon path={mdiClose} />
       </button>
     </header>
@@ -192,6 +200,7 @@
     flex-direction: column;
     background: #0b0b0d;
     color: #e8e8ec;
+    outline: none;
   }
   header {
     display: flex;

@@ -17,12 +17,15 @@
   } from '@mdi/js';
   import { api, errorMessage } from '../lib/api';
   import Icon from '../lib/components/Icon.svelte';
+  import Progress from '../lib/components/Progress.svelte';
   import Modal from '../lib/components/Modal.svelte';
   import { pickFolder } from '../lib/folderPicker';
   import { t } from '../lib/i18n';
   import { backup } from '../lib/stores/backup.svelte';
+  import { confirmDialog } from '../lib/stores/dialogs.svelte';
+  import { formatEta, jobs } from '../lib/stores/jobs.svelte';
   import { toasts } from '../lib/stores/toasts.svelte';
-  import type { BackupOptions } from '../lib/types';
+  import type { BackupConfig, BackupOptions } from '../lib/types';
   import { formatShortDateTime } from '../lib/utils/date';
   import { formatBytes } from '../lib/utils/format';
 
@@ -62,10 +65,17 @@
     if (config?.bandwidthLimitKbps != null) limitDraft = config.bandwidthLimitKbps;
   });
 
-  const uploadPct = $derived.by(() => {
+  const uploadFraction = $derived.by(() => {
     if (!status) return 0;
-    if (status.totalBytes > 0) return (status.uploadedBytes / status.totalBytes) * 100;
-    return status.total > 0 ? (status.uploaded / status.total) * 100 : 0;
+    if (status.totalBytes > 0) return status.uploadedBytes / status.totalBytes;
+    return status.total > 0 ? status.uploaded / status.total : 0;
+  });
+  /** Time left at the current upload speed; falls back to the shell's rate-based estimate. */
+  const uploadEta = $derived.by(() => {
+    if (!status?.running) return '';
+    const left = status.totalBytes - status.uploadedBytes;
+    if (status.stage === 'uploading' && status.speedBytesPerSec > 0 && left > 0) return formatEta(left / status.speedBytesPerSec);
+    return jobs.etaText('backup');
   });
   const drivePct = $derived(
     status?.driveUsedBytes != null && status.driveLimitBytes
@@ -79,10 +89,10 @@
     const free = Math.max(0, status.driveLimitBytes - status.driveUsedBytes);
     return need > free ? { need, free } : null;
   });
-  const restorePct = $derived.by(() => {
-    if (!restore) return 0;
-    if (restore.totalBytes > 0) return (restore.doneBytes / restore.totalBytes) * 100;
-    return restore.total > 0 ? (restore.done / restore.total) * 100 : 0;
+  const restoreFraction = $derived.by(() => {
+    if (!restore) return null;
+    if (restore.totalBytes > 0) return restore.doneBytes / restore.totalBytes;
+    return restore.total > 0 ? restore.done / restore.total : null;
   });
   const restoreFinished = $derived(!!restore && !restore.running && (restore.total > 0 || restore.errors.length > 0));
 
@@ -191,11 +201,17 @@
 
   async function startRestore() {
     const target = restoreTarget;
-    if (target) await run(() => api.restoreStart(target, null));
+    if (!target) return;
+    const ok = await confirmDialog({
+      title: t.backup.restoreConfirmTitle,
+      body: t.backup.restoreConfirmBody(target),
+      confirmLabel: t.backup.restoreAll,
+    });
+    if (ok) await run(() => api.restoreStart(target, null));
   }
 </script>
 
-{#snippet stepHead(n: number, title: string, icon: string)}
+{#snippet stepHead(n: number, title: string)}
   <h2 class="card-title">
     {#if step > n}
       <span class="ok"><Icon path={mdiCheckCircle} size={24} /></span>
@@ -203,30 +219,13 @@
       <span class="num">{n}</span>
     {/if}
     {title}
-    <span class="head-icon"><Icon path={icon} size={20} /></span>
   </h2>
 {/snippet}
 
-<div class="page">
-  <div class="page-header">
-    <h1 class="page-title">{t.backup.title}</h1>
-  </div>
-
-  <div class="card-stack">
-    <p class="muted intro">{t.backup.intro}</p>
-
-    {#if backup.loadError}
-      <section class="card">
-        <h2 class="card-title">{t.backup.loadError}</h2>
-        <p class="muted selectable">{backup.loadError}</p>
-        <button class="btn" onclick={() => backup.refresh()}><Icon path={mdiRefresh} size={20} />{t.common.retry}</button>
-      </section>
-    {:else if !config}
-      <section class="card center"><div class="spinner"></div></section>
-    {:else}
+{#snippet setupSteps(config: BackupConfig)}
       <!-- Step 1: the user's own Google OAuth client -->
       <section class="card">
-        {@render stepHead(1, t.backup.clientTitle, mdiInformationOutline)}
+        {@render stepHead(1, t.backup.clientTitle)}
         {#if config.clientIdSet && !editingClient}
           <div class="done-row">
             <span class="muted grow">{t.backup.clientSet}</span>
@@ -282,7 +281,7 @@
 
       <!-- Step 2: Google sign-in -->
       <section class="card" class:locked={step < 2}>
-        {@render stepHead(2, t.backup.signInTitle, mdiLogin)}
+        {@render stepHead(2, t.backup.signInTitle)}
         {#if config.account}
           <div class="done-row">
             <span class="grow selectable">{t.backup.signedInAs(config.account)}</span>
@@ -322,7 +321,7 @@
 
       <!-- Step 3: encryption key -->
       <section class="card" class:locked={step < 3}>
-        {@render stepHead(3, t.backup.keyTitle, mdiKeyVariant)}
+        {@render stepHead(3, t.backup.keyTitle)}
         {#if config.hasKey}
           <div class="done-row"><span class="muted grow">{t.backup.keySet}</span></div>
         {:else}
@@ -367,7 +366,25 @@
           {/if}
         {/if}
       </section>
+{/snippet}
 
+<div class="page">
+  <div class="page-header">
+    <h1 class="page-title">{t.backup.title}</h1>
+  </div>
+
+  <div class="card-stack">
+    <p class="muted intro">{t.backup.intro}</p>
+
+    {#if backup.loadError}
+      <section class="card">
+        <h2 class="card-title">{t.backup.loadError}</h2>
+        <p class="muted selectable">{backup.loadError}</p>
+        <button class="btn" onclick={() => backup.refresh()}><Icon path={mdiRefresh} size={20} />{t.common.retry}</button>
+      </section>
+    {:else if !config}
+      <section class="card center"><div class="spinner" role="status" aria-label={t.common.loading}></div></section>
+    {:else}
       {#if step === 4 && status}
         <section class="card">
           <h2 class="card-title"><Icon path={mdiCloudUploadOutline} size={20} />{t.backup.dashboard}</h2>
@@ -382,11 +399,19 @@
                 {t.backup.summary(status.uploaded, status.total)}
               {/if}
             </span>
-            {#if running && status.speedBytesPerSec > 0}
-              <span class="muted">{t.backup.perSecond(formatBytes(status.speedBytesPerSec))}</span>
+            {#if running}
+              <span class="muted tabular">
+                {#if status.speedBytesPerSec > 0}{t.backup.perSecond(formatBytes(status.speedBytesPerSec))}{/if}
+                {#if uploadEta}· {uploadEta}{/if}
+              </span>
             {/if}
           </div>
-          <div class="progress big"><div style="width: {uploadPct}%"></div></div>
+          <Progress
+            big
+            value={running && status.total === 0 ? null : uploadFraction}
+            label={running ? t.backup.stage[status.stage] : t.backup.dashboard}
+            text={t.backup.summary(status.uploaded, status.total)}
+          />
           {#if running && status.currentFile}
             <div class="muted small current" title={status.currentFile}>
               {t.backup.currentFile}: <span class="mono">{status.currentFile}</span>
@@ -429,14 +454,16 @@
               <button class="btn" disabled={busy} onclick={() => run(() => api.backupStop())}>
                 <Icon path={mdiStop} size={20} />{t.backup.stop}
               </button>
+              <span class="muted small">{t.backup.stopHint}</span>
             {:else}
               <button class="btn primary" disabled={busy || restoring} onclick={start}>
                 <Icon path={mdiPlay} size={20} />{t.backup.start}
               </button>
+              {#if restoring}<span class="muted small">{t.backup.waitRestore}</span>{/if}
             {/if}
           </div>
 
-          <div class="options">
+          <div class="options option-list">
             <label class="option">
               <div class="grow">
                 <div class="opt-title">{t.backup.autoBackup}</div>
@@ -498,7 +525,13 @@
                   · {formatBytes(restore.doneBytes)} / {formatBytes(restore.totalBytes)}{/if}
               </span>
             </div>
-            <div class="progress big"><div style="width: {restorePct}%"></div></div>
+            <Progress
+              big
+              value={restoreFraction}
+              label={t.backup.restoreRunning}
+              text={t.backup.restoreProgress(restore.done, restore.total)}
+            />
+            {#if jobs.etaText('restore')}<div class="muted small">{jobs.etaText('restore')}</div>{/if}
             {#if restore.errors.length}
               <div class="notice warn">
                 <Icon path={mdiAlertOutline} size={18} />{t.backup.restoreErrors(restore.errors.length)}
@@ -544,9 +577,21 @@
               <button class="btn primary" disabled={busy || running || !restoreTarget} onclick={startRestore}>
                 <Icon path={mdiBackupRestore} size={20} />{t.backup.restoreAll}
               </button>
+              {#if running}
+                <span class="muted small">{t.backup.waitBackup}</span>
+              {:else if !restoreTarget}
+                <span class="muted small">{t.backup.restoreNeedTarget}</span>
+              {/if}
             </div>
           {/if}
         </section>
+      
+        <details class="setup">
+          <summary>{t.backup.setupDone}</summary>
+          <div class="card-stack">{@render setupSteps(config)}</div>
+        </details>
+      {:else}
+        {@render setupSteps(config)}
       {/if}
     {/if}
   </div>
@@ -609,10 +654,6 @@
     color: var(--primary-fg);
     font-size: 13px;
     font-weight: 700;
-  }
-  .head-icon {
-    margin-left: auto;
-    color: var(--fg-subtle);
   }
   .done-row {
     display: flex;
@@ -683,9 +724,15 @@
   .progress.full > div {
     background: var(--danger);
   }
-  .progress.big {
-    height: 10px;
-    margin: 8px 0;
+  .setup > summary {
+    cursor: pointer;
+    padding: 8px 4px;
+    color: var(--fg-muted);
+    font-weight: 500;
+    border-radius: 8px;
+  }
+  .setup[open] > summary {
+    margin-bottom: 8px;
   }
   .line {
     display: flex;
@@ -731,25 +778,6 @@
 
   .options {
     margin-top: 20px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-  }
-  .option {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 60px;
-    padding: 8px 14px;
-    cursor: pointer;
-  }
-  .option.plain {
-    cursor: default;
-  }
-  .option + .option {
-    border-top: 1px solid var(--border);
-  }
-  .opt-title {
-    font-weight: 500;
   }
   .limit {
     display: inline-flex;
@@ -762,43 +790,6 @@
     width: 96px;
     height: 34px;
     text-align: right;
-  }
-  .switch {
-    appearance: none;
-    -webkit-appearance: none;
-    flex: none;
-    width: 40px;
-    height: 24px;
-    margin: 0;
-    border-radius: 999px;
-    background: var(--fg-subtle);
-    position: relative;
-    cursor: pointer;
-    transition: background 0.15s;
-  }
-  .switch::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform 0.15s;
-  }
-  .switch:checked {
-    background: var(--primary);
-  }
-  .switch:checked::after {
-    transform: translateX(16px);
-  }
-  :global(:root.dark) .switch:checked::after {
-    background: var(--primary-fg);
-  }
-  .switch:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
   .foot {
     display: flex;

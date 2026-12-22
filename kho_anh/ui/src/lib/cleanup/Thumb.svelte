@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiAlertCircleOutline, mdiCloudOffOutline, mdiImageBrokenVariant, mdiPlay } from '@mdi/js';
+  import { mdiAlertCircleOutline, mdiHarddiskRemove, mdiImageBrokenVariant, mdiPlay } from '@mdi/js';
   import { mediaUrl } from '../api';
   import Icon from '../components/Icon.svelte';
   import { t } from '../i18n';
@@ -34,7 +34,7 @@
     <span class="badge top"><Icon path={mdiPlay} size={18} /></span>
   {/if}
   {#if offline}
-    <span class="badge warn" title={t.tile.offline}><Icon path={mdiCloudOffOutline} size={18} /></span>
+    <span class="badge warn" title={t.tile.offline}><Icon path={mdiHarddiskRemove} size={18} /></span>
   {/if}
 </button>
 

@@ -4,20 +4,23 @@
     mdiCellphone,
     mdiCellphoneLock,
     mdiCheckCircleOutline,
+    mdiDeleteOutline,
     mdiFolderOutline,
     mdiHistory,
     mdiImageMultipleOutline,
     mdiLaptop,
     mdiRefresh,
     mdiShieldCheckOutline,
+    mdiStop,
     mdiTrayArrowDown,
-    mdiUndoVariant,
   } from '@mdi/js';
   import { api, errorMessage } from '../lib/api';
   import Icon from '../lib/components/Icon.svelte';
+  import Progress from '../lib/components/Progress.svelte';
   import { pickFolder } from '../lib/folderPicker';
   import { t } from '../lib/i18n';
   import { confirmDialog } from '../lib/stores/dialogs.svelte';
+  import { jobs } from '../lib/stores/jobs.svelte';
   import { phone } from '../lib/stores/phone.svelte';
   import { router } from '../lib/stores/router.svelte';
   import { toasts } from '../lib/stores/toasts.svelte';
@@ -45,10 +48,11 @@
   /** Id of the selected device once it can be read; a plan is only requested then. */
   const readyId = $derived(device && device.ready && !device.locked ? device.id : null);
 
-  const pct = $derived.by(() => {
-    if (!status) return 0;
-    if (status.totalBytes > 0) return (status.doneBytes / status.totalBytes) * 100;
-    return status.total > 0 ? (status.done / status.total) * 100 : 0;
+  /** 0..1, or `null` until the backend knows how much there is to copy. */
+  const fraction = $derived.by(() => {
+    if (!status) return null;
+    if (status.totalBytes > 0) return status.doneBytes / status.totalBytes;
+    return status.total > 0 ? status.done / status.total : null;
   });
 
   const spaceShort = $derived(!!plan && plan.newBytes > plan.freeBytes);
@@ -131,25 +135,32 @@
         <button class="btn" onclick={() => phone.refresh()}><Icon path={mdiRefresh} size={20} />{t.common.retry}</button>
       </section>
     {:else if phone.devices === null}
-      <section class="card center"><div class="spinner"></div></section>
+      <section class="card center"><div class="spinner" role="status" aria-label={t.common.loading}></div></section>
     {:else if running && status}
       <section class="card">
         <h2 class="card-title">{t.phone.stage[status.stage]}…</h2>
-        <div class="progress big"><div style="width: {pct}%"></div></div>
-        <div class="line">
+        <Progress
+          big
+          value={fraction}
+          label={t.phone.stage[status.stage]}
+          text={t.phone.progress(status.done, status.total)}
+        />
+        <div class="line tabular">
           <span>{t.phone.progress(status.done, status.total)}</span>
-          {#if status.totalBytes > 0}
-            <span class="muted">{formatBytes(status.doneBytes)} / {formatBytes(status.totalBytes)}</span>
-          {/if}
+          <span class="muted">
+            {#if status.totalBytes > 0}{formatBytes(status.doneBytes)} / {formatBytes(status.totalBytes)}{/if}
+            {#if jobs.etaText('import')}· {jobs.etaText('import')}{/if}
+          </span>
         </div>
         {#if status.errors.length}
           <div class="notice warn"><Icon path={mdiAlertOutline} size={18} />{t.phone.errorCount(status.errors.length)}</div>
         {/if}
-        <p class="muted small">{t.phone.keepConnected}</p>
+        <div class="notice warn"><Icon path={mdiCellphoneLock} size={18} />{t.phone.keepConnected}</div>
         <div class="actions">
           <button class="btn" disabled={cancelling} onclick={cancel}>
-            {cancelling ? t.phone.cancelling : t.phone.cancel}
+            <Icon path={mdiStop} size={20} />{cancelling ? t.phone.cancelling : t.phone.cancel}
           </button>
+          <span class="muted small">{t.phone.cancelHint}</span>
         </div>
       </section>
     {:else if showSummary && status}
@@ -313,8 +324,8 @@
                 {#if rec.undone}
                   <span class="pill">{t.phone.undone}</span>
                 {:else}
-                  <button class="btn ghost" disabled={running || undoing !== null} onclick={() => undo(rec)}>
-                    <Icon path={mdiUndoVariant} size={18} />{t.phone.undo}
+                  <button class="btn ghost danger-text" disabled={running || undoing !== null} onclick={() => undo(rec)}>
+                    <Icon path={mdiDeleteOutline} size={18} />{t.phone.undo}
                   </button>
                 {/if}
               </li>
@@ -500,10 +511,6 @@
   }
 
   /* running */
-  .progress.big {
-    height: 10px;
-    margin: 12px 0 8px;
-  }
   .line {
     display: flex;
     justify-content: space-between;

@@ -199,7 +199,7 @@
       <button class="btn" onclick={() => reload++}><Icon path={mdiRefresh} size={18} />{t.common.retry}</button>
     </div>
   {:else if items === null}
-    <div class="center"><div class="spinner"></div></div>
+    <div class="center"><div class="spinner" role="status" aria-label={t.common.loading}></div></div>
   {:else if total === 0}
     <div class="empty-state">
       {#if finishedAt}
@@ -214,7 +214,7 @@
     </div>
   {:else}
     <div class="toolbar">
-      <div class="tabs" role="tablist">
+      <div class="tabs" role="tablist" aria-label={t.cleanup.brokenTabs}>
         <button role="tab" aria-selected={tab === 'with'} class:on={tab === 'with'} onclick={() => setTab('with')}>
           {t.cleanup.tabWithGood}<span class="count">{withGoodCount.toLocaleString(t.locale)}</span>
         </button>
@@ -238,7 +238,7 @@
         <Icon path={mdiTrashCanOutline} size={20} />{t.cleanup.trashSelected(ticked.size)}
       </button>
     </div>
-    <p class="promise"><Icon path={mdiShieldCheckOutline} size={18} />{t.cleanup.promise}</p>
+    <p class="notice ok promise"><Icon path={mdiShieldCheckOutline} size={18} />{t.cleanup.promise}</p>
 
     {#if tabTotal === 0}
       <p class="muted tab-empty">{tab === 'with' ? t.cleanup.tabEmptyWithGood : t.cleanup.tabEmptyWithoutGood}</p>
@@ -349,6 +349,10 @@
     background: var(--bg);
     border-bottom: 1px solid var(--border);
   }
+  /* When the row wraps in a narrow window the destructive action keeps its place on the right. */
+  .toolbar .danger {
+    margin-left: auto;
+  }
   .tabs {
     display: inline-flex;
     padding: 3px;
@@ -380,12 +384,7 @@
     opacity: 0.8;
   }
   .promise {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
     margin: 10px 0 16px;
-    font-size: 13px;
-    color: var(--fg-muted);
   }
   .tab-empty {
     padding: 48px 0;

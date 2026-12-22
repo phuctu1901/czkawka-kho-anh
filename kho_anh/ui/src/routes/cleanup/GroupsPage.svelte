@@ -72,6 +72,8 @@
   const running = $derived(cleanup.runningTool === tool);
   const finishedAt = $derived(cleanup.status?.finishedAt?.[tool] ?? null);
   const visible = $derived(groups ?? []);
+  /** Ticks on pages other than the one shown, so the bulk button never acts on unseen items silently. */
+  const tickedElsewhere = $derived(ticked.size - visible.reduce((n, g) => n + tickedIn(g).length, 0));
   const comparing = $derived(comparingId == null ? null : (visible.find((g) => g.id === comparingId) ?? null));
 
   $effect(() => {
@@ -305,7 +307,7 @@
       <button class="btn" onclick={() => reload++}><Icon path={mdiRefresh} size={18} />{t.common.retry}</button>
     </div>
   {:else if groups === null}
-    <div class="center"><div class="spinner"></div></div>
+    <div class="center"><div class="spinner" role="status" aria-label={t.common.loading}></div></div>
   {:else if total === 0}
     <div class="empty-state">
       {#if finishedAt}
@@ -327,11 +329,12 @@
         {t.cleanup.clearSelection}
       </button>
       <span class="grow"></span>
+      {#if tickedElsewhere > 0}<span class="muted small tabular">{t.cleanup.selectedElsewhere(tickedElsewhere)}</span>{/if}
       <button class="btn danger" disabled={busy || ticked.size === 0} onclick={trashSelected}>
         <Icon path={mdiTrashCanOutline} size={20} />{t.cleanup.trashSelected(ticked.size)}
       </button>
     </div>
-    <p class="promise"><Icon path={mdiShieldCheckOutline} size={18} />{t.cleanup.promise}</p>
+    <p class="notice ok promise"><Icon path={mdiShieldCheckOutline} size={18} />{t.cleanup.promise}</p>
 
     <div class="groups" class:loading>
       {#each visible as g, i (g.id)}
@@ -415,28 +418,6 @@
     max-width: 760px;
     align-items: center;
   }
-  .segmented {
-    display: inline-flex;
-    padding: 3px;
-    border-radius: 999px;
-    background: var(--bg-muted);
-  }
-  .segmented button {
-    height: 32px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    cursor: pointer;
-    font-weight: 500;
-    color: var(--fg-muted);
-  }
-  .segmented button.on {
-    background: var(--bg-elevated);
-    color: var(--primary);
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
-  }
   .toolbar {
     position: sticky;
     top: -24px;
@@ -451,12 +432,7 @@
     border-bottom: 1px solid var(--border);
   }
   .promise {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
     margin: 10px 0 16px;
-    font-size: 13px;
-    color: var(--fg-muted);
   }
   .groups {
     display: flex;

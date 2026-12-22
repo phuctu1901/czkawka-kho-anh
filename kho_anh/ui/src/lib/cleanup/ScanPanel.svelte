@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { mdiAlertOutline, mdiCloudOffOutline, mdiMagnify, mdiRefresh, mdiStop, mdiStopCircleOutline } from '@mdi/js';
+  import { mdiAlertOutline, mdiHarddiskRemove, mdiMagnify, mdiRefresh, mdiStop, mdiStopCircleOutline } from '@mdi/js';
   import type { Snippet } from 'svelte';
   import Icon from '../components/Icon.svelte';
+  import Progress from '../components/Progress.svelte';
   import { t } from '../i18n';
   import { cleanup } from '../stores/cleanup.svelte';
+  import { jobs } from '../stores/jobs.svelte';
   import type { ScanTool, Similarity } from '../types';
   import { formatShortDateTime } from '../utils/date';
 
@@ -25,7 +27,6 @@
   const running = $derived(cleanup.runningTool === tool);
   const other = $derived(cleanup.runningTool && cleanup.runningTool !== tool ? cleanup.runningTool : null);
   const finishedAt = $derived(status?.finishedAt?.[tool] ?? null);
-  const pct = $derived(status && status.total > 0 ? (status.done / status.total) * 100 : 0);
   /** The offline count belongs to the run the status describes. */
   const skipped = $derived(status && status.tool === tool ? status.skippedOffline : 0);
   /** Set when the last run of this tool was stopped or hit errors. */
@@ -56,15 +57,23 @@
 {:else if running && status}
   <section class="card scan-card">
     <h2 class="card-title">{t.cleanup.stage[status.stage] ?? (status.stage || t.cleanup.scanning)}…</h2>
-    <div class="progress big"><div style="width: {pct}%"></div></div>
-    <div class="line">
-      <span>{status.total > 0 ? t.cleanup.progress(status.done, status.total) : ''}</span>
+    <Progress
+      big
+      value={status.total > 0 ? status.done / status.total : null}
+      label={t.cleanup.stage[status.stage] ?? t.cleanup.scanning}
+      text={status.total > 0 ? t.cleanup.progress(status.done, status.total) : undefined}
+    />
+    <div class="line tabular">
+      <span>
+        {status.total > 0 ? t.cleanup.progress(status.done, status.total) : ''}
+        {#if jobs.etaText('cleanup')}<span class="muted"> · {jobs.etaText('cleanup')}</span>{/if}
+      </span>
       <button class="btn" disabled={stopping} onclick={stop}>
         <Icon path={mdiStop} size={18} />{stopping ? t.cleanup.stopping : t.cleanup.stop}
       </button>
     </div>
     {#if skipped > 0}
-      <div class="notice warn"><Icon path={mdiCloudOffOutline} size={18} />{t.cleanup.skippedOffline(skipped)}</div>
+      <div class="notice warn"><Icon path={mdiHarddiskRemove} size={18} />{t.cleanup.skippedOffline(skipped)}</div>
     {/if}
   </section>
 {:else}
@@ -93,7 +102,7 @@
     </div>
   {/if}
   {#if skipped > 0}
-    <div class="notice warn"><Icon path={mdiCloudOffOutline} size={18} />{t.cleanup.skippedOffline(skipped)}</div>
+    <div class="notice warn"><Icon path={mdiHarddiskRemove} size={18} />{t.cleanup.skippedOffline(skipped)}</div>
   {/if}
 {/if}
 
@@ -106,10 +115,6 @@
   }
   .scan-card {
     max-width: 760px;
-  }
-  .progress.big {
-    height: 10px;
-    margin: 12px 0 8px;
   }
   .line {
     display: flex;

@@ -34,7 +34,7 @@
       </div>
       <div class="people">
         {#each people as p (p.id)}
-          <a class="person" href={href(`/people/${p.id}`)}>
+          <a class="person" href={href(`/people/${p.id}`)} aria-label={p.name || t.people.unnamedPerson}>
             <img src={mediaUrl('face', p.coverFaceId)} alt="" loading="lazy" decoding="async" />
             <span>{p.name ?? ''}</span>
           </a>

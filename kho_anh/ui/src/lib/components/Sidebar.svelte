@@ -130,7 +130,7 @@
         <span class="visually-hidden">{t.jobs.open(job.title)}</span>
       </a>
     {:else}
-      {#if status}
+      {#if status && !offline.length}
         <a class="idle" href={href('/settings')}>{t.settings.assets(status.assetCount)}</a>
       {/if}
     {/each}
