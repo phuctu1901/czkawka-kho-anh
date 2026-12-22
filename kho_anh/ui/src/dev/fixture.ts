@@ -1,5 +1,13 @@
 // Dev-only synthetic backend for `pnpm dev` + `/?fixture`. Never imported in production builds
 // (guarded by `import.meta.env.DEV` in main.ts). Data is generated, not real.
+//
+// Shell states next to `?fixture`:
+//   welcome            no library folder yet
+//   drive=offline      the library drive is unplugged (every asset offline)
+//   index=running      a library scan in progress | index=empty  first scan of an empty library
+//   ai=running         AI analysis in progress
+//   fail=albums,people,search,timeline   those commands reject, to exercise error states
+import { emit } from '@tauri-apps/api/event';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import type {
   Album,
@@ -17,7 +25,11 @@ import { cleanupHandlers } from './fixture-cleanup';
 import { phoneBackupHandlers } from './fixture-phone-backup';
 import { fixtureDims, fixtureIsVideo, rand } from './fixture-shared';
 
-const TARGET = 24000;
+const shell = new URLSearchParams(location.search);
+const driveOffline = shell.get('drive') === 'offline';
+const indexScenario = shell.get('index');
+const failing = new Set((shell.get('fail') ?? '').split(',').filter(Boolean));
+const TARGET = indexScenario === 'empty' ? 0 : 24000;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 interface Row extends AssetSummary {
@@ -52,7 +64,7 @@ function makeRow(id: number, takenAt: string | null): Row {
     durationMs: video ? Math.floor(3000 + rand(id, 11) * 180000) : null,
     favorite: r < 0.04,
     broken: r > 0.997,
-    offline: r > 0.99 && r <= 0.997,
+    offline: driveOffline || (r > 0.99 && r <= 0.997),
     livePhotoVideoId: !video && rand(id, 12) < 0.08 ? 1_000_000 + id : null,
     trashedAt: rand(id, 13) < 0.003 ? '2026-12-10T09:00:00' : null,
     lat: hasGps ? place[0] + (rand(id, 14) - 0.5) * 0.2 : null,
@@ -81,7 +93,7 @@ const rows: Row[] = [];
     }
     day.setDate(day.getDate() - 1);
   }
-  for (let i = 0; i < 120; i++) rows.push(makeRow(id++, null));
+  if (TARGET > 0) for (let i = 0; i < 120; i++) rows.push(makeRow(id++, null));
 }
 
 const people: Person[] = Array.from({ length: 14 }, (_, i) => ({
@@ -103,16 +115,26 @@ for (const r of rows.slice(3000, 3030)) albums[1].ids.add(r.id);
 let nextAlbumId = 4;
 
 let ml: MlStatus = {
-  modelsReady: false,
+  modelsReady: shell.get('ai') === 'running',
   downloading: false,
   downloadedBytes: 0,
   totalBytes: 0,
   clipDone: 0,
   facesDone: 0,
   total: rows.length,
-  running: false,
+  running: shell.get('ai') === 'running',
   preparing: false,
 };
+if (ml.running) {
+  ml.clipDone = 9200;
+  ml.facesDone = 8100;
+  setInterval(() => {
+    ml = { ...ml, clipDone: Math.min(ml.total, ml.clipDone + 7), facesDone: Math.min(ml.total, ml.facesDone + 6) };
+    void emit('ml-status', ml);
+  }, 1000);
+}
+
+const scan = { done: 9400, total: 24120 };
 
 const byId = new Map(rows.map((r) => [r.id, r]));
 
@@ -166,16 +188,27 @@ function detail(id: number): AssetDetail {
 }
 
 function indexStatus(): IndexStatus {
+  const running = indexScenario === 'running' || indexScenario === 'empty';
   return {
     roots: ['/Users/demo/Pictures'],
-    offlineRoots: [],
-    running: false,
-    stage: 'idle',
-    done: 0,
-    total: 0,
+    offlineRoots: driveOffline ? ['/Users/demo/Pictures'] : [],
+    running,
+    stage: indexScenario === 'empty' ? 'scanning' : running ? 'thumbnails' : 'idle',
+    done: indexScenario === 'running' ? scan.done : 0,
+    total: indexScenario === 'running' ? scan.total : 0,
     assetCount: rows.length,
-    lastIndexedAt: '2026-12-17T09:30:00+07:00',
+    lastIndexedAt: indexScenario === 'empty' ? null : '2026-12-17T09:30:00+07:00',
   };
+}
+if (indexScenario === 'running') {
+  setInterval(() => {
+    scan.done = Math.min(scan.total, scan.done + 16);
+    void emit('index-status', indexStatus());
+  }, 1000);
+}
+
+function failIf(name: string) {
+  if (failing.has(name)) throw 'Không mở được cơ sở dữ liệu của Kho Ảnh (tệp đang bị khoá).';
 }
 
 type Args = Record<string, unknown>;
@@ -186,6 +219,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
   start_index: () => null,
   index_status: () => indexStatus(),
   timeline_buckets: ({ filter }) => {
+    failIf('timeline');
     const counts = new Map<string, number>();
     for (const r of rows) if (matches(r, filter as AssetFilter)) counts.set(bucketKey(r), (counts.get(bucketKey(r)) ?? 0) + 1);
     const out: TimelineBucket[] = [...counts].map(([key, count]) => ({ key, count }));
@@ -215,7 +249,10 @@ const handlers: Record<string, (a: Args) => unknown> = {
     }
     return { moved: target.length, errors: [] };
   },
-  list_albums: () => albums.map(albumView),
+  list_albums: () => {
+    failIf('albums');
+    return albums.map(albumView);
+  },
   create_album: ({ name, ids }) => {
     const a = { id: nextAlbumId++, name: name as string, count: 0, coverId: null, updatedAt: new Date().toISOString(), ids: new Set(ids as number[]) };
     albums.push(a);
@@ -254,14 +291,17 @@ const handlers: Record<string, (a: Args) => unknown> = {
       .filter((r) => r.lat != null && matches(r, filter as AssetFilter))
       .map((r): MapPoint => ({ id: r.id, lat: r.lat!, lon: r.lon! })),
   search_assets: ({ query, limit }) => {
+    failIf('search');
     const q = (query as string).toLowerCase();
     return rows
       .filter((r) => !r.trashedAt && (`img_${r.id}`.includes(q) || (r.takenAt ?? '').includes(q)))
       .slice(0, limit as number)
       .map(summary);
   },
-  list_people: ({ includeHidden }) =>
-    people.filter((p) => includeHidden || !p.hidden).sort((a, b) => b.faceCount - a.faceCount),
+  list_people: ({ includeHidden }) => {
+    failIf('people');
+    return people.filter((p) => includeHidden || !p.hidden).sort((a, b) => b.faceCount - a.faceCount);
+  },
   rename_person: ({ id, name }) => {
     people[(id as number) - 1].name = name as string;
   },

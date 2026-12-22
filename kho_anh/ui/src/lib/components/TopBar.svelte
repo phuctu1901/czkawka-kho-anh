@@ -1,13 +1,25 @@
 <script lang="ts">
-  import { mdiClose, mdiCogOutline, mdiImageFilterHdr, mdiMagnify, mdiWeatherNight, mdiWeatherSunny } from '@mdi/js';
+  import {
+    mdiClose,
+    mdiCogOutline,
+    mdiImageFilterHdr,
+    mdiKeyboardOutline,
+    mdiMagnify,
+    mdiWeatherNight,
+    mdiWeatherSunny,
+  } from '@mdi/js';
   import { t } from '../i18n';
+  import { dialogs } from '../stores/dialogs.svelte';
   import { href, router } from '../stores/router.svelte';
   import { selection } from '../stores/selection.svelte';
   import { theme } from '../stores/theme.svelte';
+  import { viewer } from '../stores/viewer.svelte';
+  import { isTyping } from '../utils/focus';
   import Icon from './Icon.svelte';
   import SelectionBar from './SelectionBar.svelte';
 
   let query = $state('');
+  let input: HTMLInputElement | undefined = $state();
 
   $effect(() => {
     if (router.section === 'search') query = router.query.get('q') ?? '';
@@ -22,8 +34,24 @@
   function clear() {
     query = '';
     if (router.section === 'search') router.navigate('/explore');
+    input?.focus();
+  }
+
+  /** App-wide shortcuts: "/" jumps to search, "?" lists the shortcuts. */
+  function onKeydown(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || dialogs.anyOpen) return;
+    if (e.key === '?') {
+      e.preventDefault();
+      dialogs.shortcutsOpen = true;
+    } else if (e.key === '/' && !viewer.asset && input) {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
   }
 </script>
+
+<svelte:window onkeydown={onKeydown} />
 
 <header class="topbar">
   {#if selection.size > 0}
@@ -38,6 +66,9 @@
       <input
         type="search"
         placeholder={t.topbar.searchPlaceholder}
+        aria-label={t.topbar.searchLabel}
+        title={`${t.topbar.searchLabel} (/)`}
+        bind:this={input}
         bind:value={query}
         onkeydown={(e) => e.key === 'Escape' && (e.currentTarget as HTMLInputElement).blur()}
       />
@@ -48,6 +79,14 @@
       {/if}
     </form>
     <div class="right">
+      <button
+        class="icon-btn"
+        title={`${t.topbar.shortcuts} (?)`}
+        aria-label={t.topbar.shortcuts}
+        onclick={() => (dialogs.shortcutsOpen = true)}
+      >
+        <Icon path={mdiKeyboardOutline} />
+      </button>
       <button class="icon-btn" title={t.topbar.themeToggle} aria-label={t.topbar.themeToggle} onclick={() => theme.toggle()}>
         <Icon path={theme.dark ? mdiWeatherSunny : mdiWeatherNight} />
       </button>
@@ -83,6 +122,10 @@
     letter-spacing: -0.02em;
     color: var(--primary);
   }
+  .brand:focus-visible {
+    outline-offset: -4px;
+    border-radius: 12px;
+  }
   .logo {
     width: 34px;
     height: 34px;
@@ -107,7 +150,7 @@
   }
   .search:focus-within {
     background: var(--bg-elevated);
-    border-color: var(--border);
+    border-color: var(--primary);
     box-shadow: var(--shadow);
   }
   .search input {

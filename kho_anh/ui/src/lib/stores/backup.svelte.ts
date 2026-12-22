@@ -1,7 +1,7 @@
 import { api, errorMessage, events } from '../api';
 import type { BackupConfig, BackupStatus, RestoreStatus } from '../types';
 
-/** Backup state. Initialised the first time the backup page opens, then kept live by events. */
+/** Backup state. Events are followed from app start (`watch`); the full state loads when the backup page opens. */
 class Backup {
   config = $state<BackupConfig | null>(null);
   status = $state<BackupStatus | null>(null);
@@ -9,12 +9,25 @@ class Backup {
   loadError = $state<string | null>(null);
   private listening = false;
 
+  private listen() {
+    if (this.listening) return;
+    this.listening = true;
+    events.onBackupStatus((s) => (this.status = s)).catch(() => {});
+    events.onRestoreStatus((s) => (this.restore = s)).catch(() => {});
+  }
+
+  /**
+   * Follows backup and restore progress from app start, for the shell's job list. Deliberately does
+   * not ask for the backup status: that request makes the backend check the Drive quota (network
+   * and Keychain), which must wait until the user opens the backup page.
+   */
+  watch() {
+    this.listen();
+    api.restoreStatus().then((r) => (this.restore ??= r)).catch(() => {});
+  }
+
   async init() {
-    if (!this.listening) {
-      this.listening = true;
-      events.onBackupStatus((s) => (this.status = s)).catch(() => {});
-      events.onRestoreStatus((s) => (this.restore = s)).catch(() => {});
-    }
+    this.listen();
     await this.refresh();
   }
 

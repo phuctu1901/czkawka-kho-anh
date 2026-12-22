@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import Dialogs from './lib/components/Dialogs.svelte';
+  import { t } from './lib/i18n';
   import Sidebar from './lib/components/Sidebar.svelte';
   import Toasts from './lib/components/Toasts.svelte';
   import TopBar from './lib/components/TopBar.svelte';
@@ -46,15 +47,18 @@
 </script>
 
 {#if !library.ready}
-  <div class="splash"><div class="spinner"></div></div>
+  <div class="splash" role="status">
+    <div class="spinner"></div>
+    <p>{t.shell.starting}</p>
+  </div>
 {:else if library.roots.length === 0}
   <Welcome />
 {:else}
-  <div class="shell">
+  <div class="shell" class:drive-offline={(library.status?.offlineRoots.length ?? 0) > 0}>
     <TopBar />
     <div class="body">
       <Sidebar />
-      <main>
+      <main id="main">
         {#if section === 'photos'}
           <PhotosPage />
         {:else if section === 'explore'}
@@ -112,8 +116,15 @@
 <style>
   .splash {
     height: 100%;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--fg-muted);
+  }
+  .splash p {
+    margin: 0;
   }
   .shell {
     height: 100%;

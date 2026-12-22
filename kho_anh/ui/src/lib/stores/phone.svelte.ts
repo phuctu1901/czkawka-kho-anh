@@ -3,7 +3,7 @@ import type { ImportRecord, ImportStatus, PhoneDevice } from '../types';
 import { emitChange } from './changes';
 import { toasts } from './toasts.svelte';
 
-/** iPhone import state. Initialised the first time the iPhone page opens, then kept live by events. */
+/** iPhone import state. Progress is followed from app start (`watch`); devices and history load when the page opens. */
 class Phone {
   /** `null` until the first answer from the backend. */
   devices = $state<PhoneDevice[] | null>(null);
@@ -18,12 +18,21 @@ class Phone {
   revision = $state(0);
   private listening = false;
 
+  private listen() {
+    if (this.listening) return;
+    this.listening = true;
+    events.onPhoneDevices((d) => this.onDevices(d)).catch(() => {});
+    events.onImportStatus((s) => this.onStatus(s)).catch(() => {});
+  }
+
+  /** Follows import progress from app start, for the shell's job list; devices load with the page. */
+  watch() {
+    this.listen();
+    api.importStatus().then((s) => (this.status ??= s)).catch(() => {});
+  }
+
   async init() {
-    if (!this.listening) {
-      this.listening = true;
-      events.onPhoneDevices((d) => this.onDevices(d)).catch(() => {});
-      events.onImportStatus((s) => this.onStatus(s)).catch(() => {});
-    }
+    this.listen();
     await this.refresh();
   }
 

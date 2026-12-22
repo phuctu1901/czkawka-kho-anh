@@ -15,6 +15,7 @@
     mdiContentDuplicate,
     mdiFolderMove,
     mdiFolderMoveOutline,
+    mdiHarddiskRemove,
     mdiHeart,
     mdiHeartOutline,
     mdiImageAlbum,
@@ -29,10 +30,12 @@
   } from '@mdi/js';
   import { t } from '../i18n';
   import { cleanup } from '../stores/cleanup.svelte';
+  import { jobs } from '../stores/jobs.svelte';
   import { library } from '../stores/library.svelte';
   import { href, router } from '../stores/router.svelte';
   import type { CleanupTool } from '../types';
   import Icon from './Icon.svelte';
+  import Progress from './Progress.svelte';
 
   interface NavItem {
     /** Route path without the leading slash. */
@@ -66,7 +69,7 @@
     { id: 'settings', label: t.nav.settings, icon: mdiCogOutline, active: mdiCog },
   ];
 
-  void cleanup.init();
+  jobs.init();
 
   function isActive(item: NavItem): boolean {
     const path = router.segments.join('/');
@@ -79,45 +82,59 @@
   }
 
   const status = $derived(library.status);
-  const pct = $derived(
-    status && status.running && status.total > 0 ? Math.round((status.done / status.total) * 100) : null,
-  );
+  const offline = $derived(status?.offlineRoots ?? []);
 </script>
 
-<nav class="sidebar">
-  {#each items as item, i (i)}
-    {#if 'divider' in item}
-      {#if item.divider}
-        <div class="divider">{item.divider}</div>
-      {:else}
-        <div class="spacer"></div>
-      {/if}
-    {:else}
-      {@const on = isActive(item)}
-      {@const count = item.badge ? cleanup.counts[item.badge] : null}
-      <a class="item" class:active={on} href={href(`/${item.id}`)} aria-current={on ? 'page' : undefined}>
-        <Icon path={on ? item.active : item.icon} />
-        <span class="label">{item.label}</span>
-        {#if count}<span class="count" title={count.toLocaleString(t.locale)}>{badgeText(count)}</span>{/if}
-      </a>
-    {/if}
-  {/each}
-
-  {#if status}
-    <a class="status" href={href('/settings')}>
-      {#if status.running}
-        <div class="status-line">{t.settings.stage[status.stage]}…</div>
-        <div class="progress"><div style="width: {pct ?? 0}%"></div></div>
-        {#if status.total > 0}
-          <div class="status-sub">
-            {status.done.toLocaleString(t.locale)} / {status.total.toLocaleString(t.locale)}
-          </div>
+<nav class="sidebar" aria-label={t.nav.label}>
+  <div class="items">
+    {#each items as item, i (i)}
+      {#if 'divider' in item}
+        {#if item.divider}
+          <div class="divider">{item.divider}</div>
+        {:else}
+          <div class="spacer"></div>
         {/if}
       {:else}
-        <div class="status-sub">{t.settings.assets(status.assetCount)}</div>
+        {@const on = isActive(item)}
+        {@const count = item.badge ? cleanup.counts[item.badge] : null}
+        <a class="item" class:active={on} href={href(`/${item.id}`)} aria-current={on ? 'page' : undefined}>
+          <Icon path={on ? item.active : item.icon} />
+          <span class="label">{item.label}</span>
+          {#if count}<span class="count" title={count.toLocaleString(t.locale)}>{badgeText(count)}</span>{/if}
+        </a>
       {/if}
-    </a>
-  {/if}
+    {/each}
+  </div>
+
+  <!-- The one place that shows every background job, on every page. -->
+  <section class="activity" aria-label={t.jobs.heading}>
+    {#if offline.length}
+      <a class="offline" href={href('/settings')} title={`${t.shell.offlineLong}\n${offline.join('\n')}`}>
+        <Icon path={mdiHarddiskRemove} size={20} />
+        <span>
+          <strong>{t.shell.offlineTitle}</strong>
+          <span class="sub">{t.shell.offlineShort}</span>
+        </span>
+      </a>
+    {/if}
+    {#each jobs.list as job (job.id)}
+      {@const eta = jobs.etaText(job.id)}
+      <a class="job" href={href(job.path)} title={[job.stage, job.detail, eta, job.caution].filter(Boolean).join('\n')}>
+        <span class="job-head">
+          <span class="job-title">{job.title}</span>
+          {#if job.fraction != null}<span class="pct">{Math.floor(job.fraction * 100)}%</span>{/if}
+        </span>
+        <Progress value={job.fraction} label={job.title} text={job.detail || job.stage} />
+        <span class="sub">{job.stage}{eta ? ` · ${eta}` : job.detail ? ` · ${job.detail}` : ''}</span>
+        {#if job.caution}<span class="sub caution">{job.caution}</span>{/if}
+        <span class="visually-hidden">{t.jobs.open(job.title)}</span>
+      </a>
+    {:else}
+      {#if status}
+        <a class="idle" href={href('/settings')}>{t.settings.assets(status.assetCount)}</a>
+      {/if}
+    {/each}
+  </section>
 </nav>
 
 <style>
@@ -126,20 +143,33 @@
     flex: none;
     display: flex;
     flex-direction: column;
-    padding: 8px 16px 16px 0;
-    overflow-y: auto;
     background: var(--bg);
+    min-height: 0;
   }
+  .items {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 16px 8px 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  /* Rows give up height in short windows before the list has to scroll. */
   .item {
+    flex: 0 1 44px;
+    min-height: 32px;
     display: flex;
     align-items: center;
     gap: 16px;
-    height: 48px;
     padding-left: 24px;
     border-radius: 0 999px 999px 0;
     font-weight: 500;
     color: var(--fg);
     transition: background 0.12s;
+  }
+  .item:focus-visible {
+    outline-offset: -2px;
   }
   .label {
     flex: 1;
@@ -175,7 +205,8 @@
     color: var(--primary);
   }
   .divider {
-    margin: 16px 0 6px 24px;
+    flex: none;
+    margin: 14px 0 4px 24px;
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -183,25 +214,94 @@
     color: var(--fg-subtle);
   }
   .spacer {
+    flex: none;
     height: 1px;
-    margin: 12px 0 12px 24px;
+    margin: 10px 0 10px 24px;
     background: var(--border);
   }
-  .status {
-    margin: auto 0 0 16px;
-    padding: 12px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
+
+  .activity {
+    flex: none;
     display: flex;
     flex-direction: column;
     gap: 6px;
+    padding: 8px 16px 12px;
+    border-top: 1px solid var(--border);
+    max-height: 46%;
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
-  .status-line {
+  .activity > a {
+    border-radius: 10px;
+    padding: 6px 10px;
+    flex: none;
+  }
+  .activity > a:not(.offline):hover {
+    background: var(--bg-hover);
+  }
+  .idle {
+    font-size: 12px;
+    color: var(--fg-muted);
+  }
+  .job {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .job-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
     font-size: 13px;
     font-weight: 600;
   }
-  .status-sub {
-    font-size: 12px;
+  .job-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pct {
     color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .sub {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--fg-muted);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .caution {
+    color: var(--warn);
+  }
+  .offline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: 13px;
+  }
+  .offline:hover {
+    filter: brightness(0.97);
+  }
+  .offline > span {
+    min-width: 0;
+  }
+  .offline strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .offline .sub {
+    color: inherit;
   }
 </style>
