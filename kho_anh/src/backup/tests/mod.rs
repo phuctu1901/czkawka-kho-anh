@@ -15,6 +15,7 @@ use kho_anh_backup::{
 use kho_anh_ml::Backend;
 
 mod organize;
+mod priority;
 
 use self::fake::FakeDrive;
 use super::{BackupService, BackupState, BackupStatus, BrowserOpener, Stage};

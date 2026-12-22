@@ -42,7 +42,7 @@ fn modified(metadata: &fs::Metadata) -> Option<SystemTime> {
 impl Run<'_> {
     pub(crate) fn emit(&self, stage: BackupStage, current_file: Option<&str>, force: bool) {
         if let Some(snapshot) = self.tracker.backup(stage, current_file, force) {
-            (self.progress)(&snapshot);
+            self.hooks.progress(&snapshot);
         }
     }
 
@@ -209,6 +209,10 @@ impl Run<'_> {
     /// Encrypts the file into the cache in one pass that also yields the plaintext BLAKE3 (the
     /// object id) and the ciphertext MD5 (to check against Drive).
     fn encrypt_to_cache(&self, file: &SourceFile) -> Result<Prepared<'_>> {
+        self.hooks.before_read(file);
+        if self.stop.load(Ordering::Relaxed) {
+            return Err(BackupError::Stopped);
+        }
         let reservation = self
             .budget
             .reserve(ciphertext_estimate(file.size), self.stop)

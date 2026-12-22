@@ -26,8 +26,7 @@ use crate::{
 };
 
 /// Copies a live SQLite database (WAL included) into a consistent single file with SQLite's
-/// online backup API. Use it to produce `BackupOptions::db_snapshot`; the source is opened
-/// read-only.
+/// online backup API. Use it in `BackupHooks::db_snapshot`; the source is opened read-only.
 pub fn snapshot_sqlite(source: &Path, destination: &Path) -> Result<()> {
     let connection = Connection::open_with_flags(
         source,
@@ -183,14 +182,15 @@ impl Run<'_> {
     pub(crate) fn finish(&self) -> Result<()> {
         let engine = self.engine;
         self.emit(BackupStage::Index, None, true);
-        if let Some(snapshot_path) = &engine.options.db_snapshot {
+        let snapshot = self.hooks.db_snapshot();
+        if let Some(snapshot_path) = &snapshot {
             engine.upload_db_snapshot(snapshot_path, &self.folders, self.stop)?;
         }
         if engine.manifest_is_due()? {
             let generation = engine.publish_manifest(&self.folders, self.stop)?;
             self.manifest_generation.store(generation, Ordering::Relaxed);
         }
-        if engine.options.db_snapshot.is_some() {
+        if snapshot.is_some() {
             engine.remove_superseded_db_snapshots(&self.folders, self.stop);
         }
         engine.state.set_meta(META_LAST_BACKUP, &unix_now().to_string())?;

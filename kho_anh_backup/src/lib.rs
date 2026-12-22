@@ -40,7 +40,7 @@ mod secrets;
 mod state;
 mod throttle;
 
-pub use backup::{BackupEngine, BackupOptions, BackupProgressFn, BackupSummary, snapshot_sqlite};
+pub use backup::{BackupEngine, BackupHooks, BackupOptions, BackupProgressFn, BackupSummary, snapshot_sqlite};
 pub use crypto::{DecryptOutcome, EncryptOutcome, decrypt_stream, encrypt_stream};
 pub use drive::{
     Account, Authenticator, DriveClient, DriveFile, Endpoints, OAuthClient, PendingSignIn, RetryPolicy,

@@ -125,7 +125,6 @@ pub struct BackupService {
     checking_quota: AtomicBool,
     quota_checked: Mutex<Option<Instant>>,
     states_loaded: Mutex<Option<Instant>>,
-    snapshot_taken: AtomicBool,
 }
 
 fn open_in_default_browser(url: &str) -> io::Result<()> {
@@ -180,7 +179,6 @@ impl BackupService {
             checking_quota: AtomicBool::new(false),
             quota_checked: Mutex::new(None),
             states_loaded: Mutex::new(None),
-            snapshot_taken: AtomicBool::new(false),
         }
     }
 
@@ -260,8 +258,7 @@ impl BackupService {
         }
         let key = BackupKey::load(self.secrets.as_ref()).map_err(backup_error)?;
         let drive = self.drive(db)?;
-        let mut options = BackupOptions::new(&self.cache_dir);
-        options.db_snapshot = Some(self.snapshot_path());
+        let options = BackupOptions::new(&self.cache_dir);
         let engine = Arc::new(BackupEngine::new(key, drive, &self.state_path, options).map_err(backup_error)?);
         *cached = Some(Arc::clone(&engine));
         Ok(engine)

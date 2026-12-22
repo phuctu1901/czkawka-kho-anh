@@ -6,6 +6,7 @@
 mod auth_tests;
 mod backup_tests;
 mod fake;
+mod hooks_tests;
 mod rename_tests;
 mod resilience_tests;
 mod restore_tests;

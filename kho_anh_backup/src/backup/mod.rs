@@ -48,8 +48,6 @@ pub struct BackupOptions {
     pub max_temp_bytes: u64,
     /// The manifest is also uploaded this often during a long run.
     pub manifest_interval: Duration,
-    /// Consistent copy of the app database to upload with the manifest (see `snapshot_sqlite`).
-    pub db_snapshot: Option<PathBuf>,
 }
 
 impl BackupOptions {
@@ -60,7 +58,6 @@ impl BackupOptions {
             workers: 4,
             max_temp_bytes: 4 << 30,
             manifest_interval: Duration::from_secs(600),
-            db_snapshot: None,
         }
     }
 }
@@ -94,6 +91,33 @@ pub(crate) struct Folders {
 /// Progress callback; called from worker threads.
 pub type BackupProgressFn<'a> = &'a (dyn Fn(&BackupProgress) + Sync);
 
+/// What the caller plugs into a run. Every method may be called from any thread of the run.
+pub trait BackupHooks: Sync {
+    /// Progress snapshots, throttled by the engine. Informational only: nothing depends on when it returns.
+    fn progress(&self, _progress: &BackupProgress) {}
+
+    /// Called right before the engine opens `file` in the library to read it, once per read (not for an
+    /// upload resumed from the cache). Block here to pause the run, for example while the user needs the
+    /// library drive; return when the stop flag is raised.
+    fn before_read(&self, _file: &SourceFile) {}
+
+    /// Called once by a run that was not stopped, after the last file and before the final manifest: the
+    /// path of a consistent copy of the app database to store with the backup (see `snapshot_sqlite`), made
+    /// now so it is as fresh as the manifest. `None` leaves the snapshot already on Drive in place.
+    fn db_snapshot(&self) -> Option<PathBuf> {
+        None
+    }
+}
+
+/// Hooks of a caller that only wants progress.
+struct ProgressOnly<'a>(BackupProgressFn<'a>);
+
+impl BackupHooks for ProgressOnly<'_> {
+    fn progress(&self, progress: &BackupProgress) {
+        (self.0)(progress);
+    }
+}
+
 pub struct BackupEngine {
     pub(crate) key: BackupKey,
     pub(crate) drive: Arc<DriveClient>,
@@ -109,7 +133,7 @@ pub(crate) struct Run<'a> {
     pub folders: Folders,
     pub shards: Mutex<HashMap<String, String>>,
     pub tracker: Tracker,
-    pub progress: BackupProgressFn<'a>,
+    pub hooks: &'a dyn BackupHooks,
     pub stop: &'a AtomicBool,
     pub budget: TempBudget,
     pub claims: Claims,
@@ -173,10 +197,16 @@ impl BackupEngine {
         progress: BackupProgressFn<'_>,
         stop: &AtomicBool,
     ) -> Result<BackupSummary> {
+        self.run_with(files, &ProgressOnly(progress), stop)
+    }
+
+    /// [`Self::run`] with every hook: progress, a pause point before each library read, and the database
+    /// snapshot to store with the backup.
+    pub fn run_with(&self, files: &[SourceFile], hooks: &dyn BackupHooks, stop: &AtomicBool) -> Result<BackupSummary> {
         let Ok(_running) = self.running.try_lock() else {
             return Err(BackupError::Protocol("a backup run is already in progress".to_owned()));
         };
-        match self.run_exclusive(files, progress, stop) {
+        match self.run_exclusive(files, hooks, stop) {
             Err(BackupError::Stopped) => Ok(BackupSummary {
                 stopped: true,
                 ..BackupSummary::default()
@@ -185,12 +215,7 @@ impl BackupEngine {
         }
     }
 
-    fn run_exclusive(
-        &self,
-        files: &[SourceFile],
-        progress: BackupProgressFn<'_>,
-        stop: &AtomicBool,
-    ) -> Result<BackupSummary> {
+    fn run_exclusive(&self, files: &[SourceFile], hooks: &dyn BackupHooks, stop: &AtomicBool) -> Result<BackupSummary> {
         fs::create_dir_all(&self.options.cache_dir).map_err(BackupError::io(format!(
             "create cache directory {:?}",
             self.options.cache_dir
@@ -217,7 +242,7 @@ impl BackupEngine {
             folders,
             shards: Mutex::new(HashMap::new()),
             tracker: Tracker::new(files.len() as u64, files.iter().map(|file| file.size).sum()),
-            progress,
+            hooks,
             stop,
             budget: TempBudget::new(self.options.max_temp_bytes),
             claims: Claims::default(),

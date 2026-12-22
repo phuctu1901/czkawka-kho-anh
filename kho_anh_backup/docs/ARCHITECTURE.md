@@ -83,9 +83,10 @@ and MD5). `unreferenced` lists objects still on Drive that no current path point
 - Uploaded at the end of a run when something changed, and every `manifest_interval` (10 minutes) during a run.
   A stopped run does not upload it; `BackupEngine::upload_manifest` exists for that.
 - Single writer assumed: two Macs backing up into the same folder at the same time would race on generations.
-- Database snapshot: the caller passes a consistent copy (`snapshot_sqlite` makes one with SQLite's backup API). It is
+- Database snapshot: `BackupHooks::db_snapshot` is asked once per run that was not stopped, after the last file and
+  before the final manifest, for a consistent copy (`snapshot_sqlite` makes one with SQLite's backup API). It is
   stored like an object in `db/`, skipped when unchanged, and replaces its predecessor after the manifest points to
-  the new one.
+  the new one. Returning `None` keeps the snapshot already on Drive.
 
 ## State store
 
@@ -111,6 +112,18 @@ pending --encrypt, open session--> uploading(session uri, offset) --last byte, M
   and uploads nothing and publishes a manifest with the new path only. Without it the old path would stay in the
   manifest (append-only) and a full restore would recreate the file in both places. Files moved outside the app are
   not renamed: the next run recognizes their content (no upload) and the old path stays until pruned.
+
+## Hooks
+
+`BackupEngine::run_with(files, &dyn BackupHooks, stop)`; `run` is the same with a progress closure only. The hooks are
+the contract with the caller, nothing may be inferred from the order of progress snapshots:
+
+- `progress`: throttled snapshots, informational.
+- `before_read(file)`: on a worker thread right before the engine opens that library file, before any cache space is
+  reserved; not called for skipped files or for an upload resumed from the cache. The caller may block in it to pause
+  the run (the app does while the user waits for pictures from the same drive) and must return once `stop` is raised;
+  the engine checks `stop` right after it.
+- `db_snapshot`: see Manifest.
 
 ## Upload
 

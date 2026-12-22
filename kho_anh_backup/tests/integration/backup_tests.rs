@@ -1,6 +1,6 @@
 use std::{fs, sync::Mutex};
 
-use kho_anh_backup::{BackupProgress, BackupStage, FileStatus, SourceFile, snapshot_sqlite};
+use kho_anh_backup::{BackupHooks, BackupProgress, BackupStage, FileStatus, SourceFile, snapshot_sqlite};
 
 use crate::{Harness, KIB, NEVER, content, tree};
 
@@ -263,6 +263,15 @@ fn manifest_is_published_during_long_runs() {
     assert_eq!(harness.restorer().fetch_manifest(&NEVER).unwrap().files.len(), 6);
 }
 
+/// Hooks that hand the engine a ready-made database copy.
+struct SnapshotAt(std::path::PathBuf);
+
+impl BackupHooks for SnapshotAt {
+    fn db_snapshot(&self) -> Option<std::path::PathBuf> {
+        Some(self.0.clone())
+    }
+}
+
 #[test]
 fn database_snapshot_is_uploaded_and_replaced() {
     let harness = Harness::new();
@@ -276,17 +285,19 @@ fn database_snapshot_is_uploaded_and_replaced() {
     snapshot_sqlite(&live_db, &snapshot).unwrap();
 
     let files = vec![harness.write("a.jpg", &content(30, KIB))];
-    let mut options = harness.options();
-    options.db_snapshot = Some(snapshot.clone());
-    let engine = harness.engine_with(harness.drive.clone(), "state.sqlite", options);
-    engine.run(&files, &quiet, &NEVER).unwrap();
+    let engine = harness.engine();
+    let hooks = SnapshotAt(snapshot.clone());
+    engine.run_with(&files, &hooks, &NEVER).unwrap();
     let first = harness.fake.files_in("db");
     assert_eq!(first.len(), 1);
     assert!(first[0].data.starts_with(b"age-encryption.org/v1\n"));
 
     // Unchanged snapshot: no new upload, no new manifest.
-    let summary = engine.run(&files, &quiet, &NEVER).unwrap();
+    let summary = engine.run_with(&files, &hooks, &NEVER).unwrap();
     assert_eq!(summary.manifest_generation, None);
+    assert_eq!(harness.fake.files_in("db")[0].id, first[0].id);
+    // A run without a snapshot provider leaves the stored snapshot alone.
+    engine.run(&files, &quiet, &NEVER).unwrap();
     assert_eq!(harness.fake.files_in("db")[0].id, first[0].id);
 
     connection
@@ -294,7 +305,7 @@ fn database_snapshot_is_uploaded_and_replaced() {
         .unwrap();
     fs::remove_file(&snapshot).unwrap();
     snapshot_sqlite(&live_db, &snapshot).unwrap();
-    engine.run(&files, &quiet, &NEVER).unwrap();
+    engine.run_with(&files, &hooks, &NEVER).unwrap();
     let second = harness.fake.files_in("db");
     assert_eq!(second.len(), 1, "the superseded snapshot is removed");
     assert_ne!(second[0].id, first[0].id);

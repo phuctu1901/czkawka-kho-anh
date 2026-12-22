@@ -3,13 +3,13 @@
 use std::{
     collections::HashMap,
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, PoisonError, atomic::Ordering},
-    thread::{self, ThreadId},
+    thread,
     time::{Duration, Instant},
 };
 
-use kho_anh_backup::{BackupEngine, BackupError, BackupProgress, BackupStage, FileStatus, SourceFile, snapshot_sqlite};
+use kho_anh_backup::{BackupEngine, BackupError, BackupHooks, BackupProgress, FileStatus, SourceFile, snapshot_sqlite};
 
 use super::{BackupStatus, Stage, backup_error, lock, message, paths::RootLabels};
 use crate::{
@@ -28,6 +28,26 @@ fn local_time(unix_seconds: i64) -> Option<String> {
             .format("%Y-%m-%dT%H:%M:%S")
             .to_string(),
     )
+}
+
+/// What a backup run asks of the app.
+struct RunHooks<'a> {
+    library: &'a Library,
+    engine: &'a BackupEngine,
+}
+
+impl BackupHooks for RunHooks<'_> {
+    fn progress(&self, progress: &BackupProgress) {
+        self.library.on_backup_progress(self.engine, progress);
+    }
+
+    fn before_read(&self, _file: &SourceFile) {
+        self.library.backup_wait_for_quiet();
+    }
+
+    fn db_snapshot(&self) -> Option<PathBuf> {
+        self.library.snapshot_database()
+    }
 }
 
 impl Library {
@@ -65,7 +85,6 @@ impl Library {
             }
         }
         self.backup.stop.store(false, Ordering::Release);
-        self.backup.snapshot_taken.store(false, Ordering::Release);
         self.backup.status.update(
             |status| {
                 status.running = true;
@@ -138,11 +157,9 @@ impl Library {
     /// The whole backup run on the calling thread. Expects `backup.running` to be set and clears it.
     pub(crate) fn run_backup(&self, engine: &BackupEngine) {
         let started = Instant::now();
-        let run_thread = thread::current().id();
         let finished = self.backup_sources().and_then(|sources| {
             log::info!("Backup: {} files in the library", sources.len());
-            let progress = |progress: &BackupProgress| self.on_backup_progress(engine, progress, run_thread);
-            let run = engine.run(&sources, &progress, &self.backup.stop);
+            let run = engine.run_with(&sources, &RunHooks { library: self, engine }, &self.backup.stop);
             if matches!(run, Err(BackupError::SignInRequired))
                 && let Err(e) = self.forget_account()
             {
@@ -181,23 +198,16 @@ impl Library {
         self.refresh_quota();
     }
 
+    /// Lets pictures the user is waiting for go first: holds a backup worker back from the library drive
+    /// while interactive work is busy, until the run is stopped.
+    fn backup_wait_for_quiet(&self) {
+        while self.priority.busy() && !self.backup.stop.load(Ordering::Relaxed) {
+            thread::sleep(QUIET_STEP);
+        }
+    }
+
     /// Called by the engine on its worker threads, and on the run thread at the start and the end.
-    fn on_backup_progress(&self, engine: &BackupEngine, progress: &BackupProgress, run_thread: ThreadId) {
-        // A worker reports `Encrypting` with the file name right before it reads that file from the library
-        // drive: the place to let pictures the user is waiting for go first.
-        if progress.stage == BackupStage::Encrypting && progress.current_file.is_some() {
-            while self.priority.busy() && !self.backup.stop.load(Ordering::Relaxed) {
-                thread::sleep(QUIET_STEP);
-            }
-        }
-        // The run thread reports `Index` right before it uploads the database snapshot (workers report it for
-        // manifests in between): the snapshot is taken then, once per run and as late as possible.
-        if progress.stage == BackupStage::Index
-            && thread::current().id() == run_thread
-            && !self.backup.snapshot_taken.swap(true, Ordering::AcqRel)
-        {
-            self.snapshot_database();
-        }
+    fn on_backup_progress(&self, engine: &BackupEngine, progress: &BackupProgress) {
         self.backup.status.update(
             |status| {
                 status.running = true;
@@ -226,9 +236,9 @@ impl Library {
         }
     }
 
-    /// Writes a consistent copy of the app database where the engine expects it. A failure keeps the copy of
-    /// the previous run.
-    fn snapshot_database(&self) {
+    /// Writes a consistent copy of the app database for the engine to store with the backup. On failure the
+    /// snapshot already on Drive stays.
+    fn snapshot_database(&self) -> Option<PathBuf> {
         let target = self.backup.snapshot_path();
         let fresh = target.with_extension("db.new");
         let copied = fs::remove_file(&fresh)
@@ -242,8 +252,12 @@ impl Library {
             .map_err(|e| e.to_string())
             .and_then(|()| snapshot_sqlite(&self.backup.db_path, &fresh).map_err(|e| e.to_string()))
             .and_then(|()| fs::rename(&fresh, &target).map_err(|e| e.to_string()));
-        if let Err(e) = copied {
-            log::warn!("Cannot snapshot the library database for the backup: {e}");
+        match copied {
+            Ok(()) => Some(target),
+            Err(e) => {
+                log::warn!("Cannot snapshot the library database for the backup: {e}");
+                None
+            }
         }
     }
 
