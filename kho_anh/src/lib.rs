@@ -96,12 +96,14 @@ fn start_backup_service(app: &tauri::AppHandle, library: &Arc<Library>) {
 }
 
 pub fn run() {
-    // The shared logger writes into the Czkawka cache folder, which must be resolved first
-    let config_cache = czkawka_core::common::config_cache_path::set_config_cache_path("Czkawka", "KhoAnh");
-    czkawka_core::common::logger::setup_logger(false, "kho_anh", log_filter);
-    czkawka_core::common::config_cache_path::print_infos_and_warnings(config_cache.infos, config_cache.warnings);
     let data_dir = paths::data_dir();
     let cache_dir = paths::cache_dir();
+    // The shared logger writes into the Czkawka cache folder, which must be resolved first. The app keeps its
+    // settings in its own data folder, so no Czkawka config folder is made for it.
+    let config_cache =
+        czkawka_core::common::config_cache_path::set_cache_path_with_config_folder("Czkawka", data_dir.clone());
+    czkawka_core::common::logger::setup_logger(false, "kho_anh", log_filter);
+    czkawka_core::common::config_cache_path::print_infos_and_warnings(config_cache.infos, config_cache.warnings);
     log::info!("Library database in {data_dir:?}, cache in {cache_dir:?}");
     let library = match Library::open(&data_dir, &cache_dir) {
         Ok(library) => Arc::new(library),

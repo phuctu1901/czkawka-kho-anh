@@ -125,26 +125,72 @@ pub fn set_config_cache_path(cache_name: &'static str, config_name: &'static str
     // LinFlatpak: /home/username/.var/app/com.github.qarmin.czkawka/config/czkawka
     // Win: C:\Users\Username\AppData\Roaming\Qarmin\Czkawka\config
     // Mac: /Users/Username/Library/Application Support/pl.Qarmin.Czkawka
+    set_paths(cache_name, &ConfigFolder::Named(config_name))
+}
 
-    let mut infos = Vec::new();
-    let mut warnings = Vec::new();
+/// Variant of [`set_config_cache_path`] for an app that keeps its settings in a folder of its own: only the
+/// cache folder (log file, scan caches) is resolved and created. `config_folder` is recorded as given;
+/// it is neither created nor overridden by `CZKAWKA_CONFIG_PATH`.
+pub fn set_cache_path_with_config_folder(cache_name: &'static str, config_folder: PathBuf) -> ConfigCachePathSetResult {
+    set_paths(cache_name, &ConfigFolder::Given(config_folder))
+}
 
-    let config_folder_env = env::var("CZKAWKA_CONFIG_PATH").unwrap_or_default().trim().to_string();
+enum ConfigFolder {
+    /// The platform's config folder for this name, created when missing.
+    Named(&'static str),
+    /// A folder the application manages itself.
+    Given(PathBuf),
+}
+
+fn set_paths(cache_name: &'static str, config: &ConfigFolder) -> ConfigCachePathSetResult {
+    let config_folder_env = match config {
+        ConfigFolder::Named(_) => env::var("CZKAWKA_CONFIG_PATH").unwrap_or_default().trim().to_string(),
+        ConfigFolder::Given(_) => String::new(),
+    };
     let cache_folder_env = env::var("CZKAWKA_CACHE_PATH").unwrap_or_default().trim().to_string();
-
+    let config_name = match config {
+        ConfigFolder::Named(name) => name,
+        ConfigFolder::Given(_) => "",
+    };
     let (android_cache_folder, android_config_folder) = android_default_dirs(cache_name, config_name);
     let default_cache_folder = ProjectDirs::from("pl", "Qarmin", cache_name)
         .map(|proj_dirs| proj_dirs.cache_dir().to_path_buf())
         .or(android_cache_folder);
-    let default_config_folder = ProjectDirs::from("pl", "Qarmin", config_name)
-        .map(|proj_dirs| proj_dirs.config_dir().to_path_buf())
-        .or(android_config_folder);
+    let default_config_folder = match config {
+        ConfigFolder::Named(name) => ProjectDirs::from("pl", "Qarmin", name)
+            .map(|proj_dirs| proj_dirs.config_dir().to_path_buf())
+            .or(android_config_folder),
+        ConfigFolder::Given(folder) => Some(folder.clone()),
+    };
+    let create_config_folder = matches!(config, ConfigFolder::Named(_));
+    let (config_cache_path, result) = resolve_paths(
+        &config_folder_env,
+        &cache_folder_env,
+        default_config_folder,
+        default_cache_folder,
+        create_config_folder,
+    );
+    CONFIG_CACHE_PATH
+        .set(config_cache_path)
+        .expect("Cannot set config/cache path twice");
+    result
+}
+
+fn resolve_paths(
+    config_folder_env: &str,
+    cache_folder_env: &str,
+    default_config_folder: Option<PathBuf>,
+    default_cache_folder: Option<PathBuf>,
+    create_config_folder: bool,
+) -> (Option<ConfigCachePath>, ConfigCachePathSetResult) {
+    let mut infos = Vec::new();
+    let mut warnings = Vec::new();
 
     let default_config_path_exists = default_config_folder.as_ref().is_some_and(|t| t.exists());
     let default_cache_path_exists = default_cache_folder.as_ref().is_some_and(|t| t.exists());
 
-    let config_folder = resolve_folder(&config_folder_env, default_config_folder, "Config", &mut warnings);
-    let cache_folder = resolve_folder(&cache_folder_env, default_cache_folder, "Cache", &mut warnings);
+    let config_folder = resolve_folder(config_folder_env, default_config_folder, "Config", &mut warnings);
+    let cache_folder = resolve_folder(cache_folder_env, default_cache_folder, "Cache", &mut warnings);
 
     let config_cache_path = if let (Some(config_folder), Some(cache_folder)) = (config_folder, cache_folder) {
         infos.push(format!(
@@ -152,7 +198,8 @@ pub fn set_config_cache_path(cache_name: &'static str, config_name: &'static str
             config_folder.to_string_lossy(),
             cache_folder.to_string_lossy()
         ));
-        if !config_folder.exists()
+        if create_config_folder
+            && !config_folder.exists()
             && let Err(e) = fs::create_dir_all(&config_folder)
         {
             warnings.push(flc!(
@@ -179,18 +226,15 @@ pub fn set_config_cache_path(cache_name: &'static str, config_name: &'static str
         None
     };
 
-    CONFIG_CACHE_PATH
-        .set(config_cache_path)
-        .expect("Cannot set config/cache path twice");
-
-    ConfigCachePathSetResult {
+    let result = ConfigCachePathSetResult {
         infos,
         warnings,
         config_env_set: !config_folder_env.is_empty(),
         cache_env_set: !cache_folder_env.is_empty(),
         default_cache_path_exists,
         default_config_path_exists,
-    }
+    };
+    (config_cache_path, result)
 }
 
 /// Saving writes to this path first and renames it over the real cache file, so readers never see a half written file
@@ -274,5 +318,46 @@ pub fn print_infos_and_warnings(infos: Vec<String>, warnings: Vec<String>) {
     }
     for warning in warnings {
         warn!("{warning}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_config_folder_is_recorded_but_never_created() {
+        let dir = tempfile::tempdir().unwrap();
+        let app_data = dir.path().join("app-data");
+        let cache = dir.path().join("cache/Czkawka");
+
+        let (paths, result) = resolve_paths("", "", Some(app_data.clone()), Some(cache.clone()), false);
+        let paths = paths.unwrap();
+        assert_eq!((&paths.config_folder, &paths.cache_folder), (&app_data, &cache));
+        assert!(cache.is_dir(), "the cache folder holds the log, so it is created");
+        assert!(!app_data.exists());
+        assert!(result.warnings.is_empty() && !result.config_env_set);
+
+        // The classic call creates both.
+        let config = dir.path().join("config/Czkawka");
+        let (paths, _) = resolve_paths("", "", Some(config.clone()), Some(cache), true);
+        assert_eq!(paths.unwrap().config_folder, config);
+        assert!(config.is_dir());
+    }
+
+    #[test]
+    fn cache_folder_from_the_environment_wins_over_the_default() {
+        let dir = tempfile::tempdir().unwrap();
+        let from_env = dir.path().join("from-env");
+        let default_cache = dir.path().join("default");
+        let (paths, result) = resolve_paths(
+            "",
+            from_env.to_str().unwrap(),
+            Some(dir.path().join("app-data")),
+            Some(default_cache.clone()),
+            false,
+        );
+        assert_eq!(paths.unwrap().cache_folder, dunce::canonicalize(&from_env).unwrap());
+        assert!(result.cache_env_set && !default_cache.exists());
     }
 }
