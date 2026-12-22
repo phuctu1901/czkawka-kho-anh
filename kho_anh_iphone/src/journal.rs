@@ -13,7 +13,7 @@ use std::{
 use log::warn;
 use serde::{Deserialize, Serialize};
 
-use crate::{DeviceItem, ImportRecord, PhoneError, fsutil};
+use crate::{DeviceItem, Failure, ImportRecord, PhoneError, fsutil};
 
 /// Hidden folder inside the destination that holds journals and in-flight downloads.
 pub const WORK_FOLDER: &str = ".kho-anh-import";
@@ -36,6 +36,11 @@ pub struct ImportedFile {
 }
 
 impl ImportedFile {
+    /// File name in the library, without folders.
+    pub fn placed_name(&self) -> &str {
+        self.path.rsplit('/').next().unwrap_or(&self.path)
+    }
+
     pub fn absolute(&self, destination: &Path) -> PathBuf {
         destination.join(&self.path)
     }
@@ -58,7 +63,7 @@ enum Line {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct UndoReport {
     pub moved: usize,
-    pub errors: Vec<String>,
+    pub errors: Vec<Failure>,
     /// The files that were removed, for the caller to drop from its index.
     #[serde(skip)]
     pub removed: Vec<PathBuf>,
@@ -246,9 +251,8 @@ pub fn undo_import(
             continue;
         }
         if !fsutil::has_content(&path, file.size, &file.blake3) {
-            report
-                .errors
-                .push(format!("{path:?} was changed after the import, left in place"));
+            let changed = PhoneError::ChangedAfterImport(path);
+            report.errors.push(Failure::new(Some(file.placed_name()), &changed));
             continue;
         }
         match remove(&path) {
@@ -256,7 +260,10 @@ pub fn undo_import(
                 report.moved += 1;
                 report.removed.push(path);
             }
-            Err(e) => report.errors.push(format!("{path:?}: {e}")),
+            Err(source) => {
+                let error = PhoneError::Remove { path, source };
+                report.errors.push(Failure::new(Some(file.placed_name()), &error));
+            }
         }
     }
     if report.errors.is_empty() {

@@ -17,7 +17,7 @@ use crate::{
     keys::ObjectId,
 };
 
-const SCHEMA_VERSION: i32 = 1;
+const SCHEMA_VERSION: i32 = 2;
 /// Meta flag: the remote manifest no longer matches the state and must be published again.
 pub(crate) const META_DIRTY: &str = "manifest_dirty";
 
@@ -29,7 +29,8 @@ CREATE TABLE files (
     object_id TEXT,
     status INTEGER NOT NULL,
     error TEXT,
-    last_seen_run INTEGER NOT NULL DEFAULT 0
+    last_seen_run INTEGER NOT NULL DEFAULT 0,
+    error_kind TEXT
 ) WITHOUT ROWID;
 CREATE INDEX files_object ON files (object_id);
 CREATE TABLE objects (
@@ -176,6 +177,10 @@ impl StateStore {
                 conn.execute_batch(SCHEMA)?;
                 conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             }
+            1 => {
+                conn.execute_batch("ALTER TABLE files ADD COLUMN error_kind TEXT;")?;
+                conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+            }
             SCHEMA_VERSION => {}
             other => {
                 return Err(BackupError::Protocol(format!(
@@ -312,10 +317,10 @@ impl StateStore {
         Ok(())
     }
 
-    pub fn mark_file_failed(&self, rel_path: &str, error: &str) -> Result<()> {
+    pub fn mark_file_failed(&self, rel_path: &str, error: &BackupError) -> Result<()> {
         self.lock().execute(
-            "UPDATE files SET status = ?2, error = ?3 WHERE rel_path = ?1",
-            params![rel_path, STATUS_FAILED, error],
+            "UPDATE files SET status = ?2, error = ?3, error_kind = ?4 WHERE rel_path = ?1",
+            params![rel_path, STATUS_FAILED, error.to_string(), error.kind().code()],
         )?;
         Ok(())
     }

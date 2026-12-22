@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use crate::{ImportStage, ImportStatus};
+use crate::{Failure, ImportStage, ImportStatus};
 
 /// Byte progress is reported at most this often; stage and item changes always are.
 const BYTE_PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
@@ -63,9 +63,9 @@ impl<'a> Reporter<'a> {
         self.emit();
     }
 
-    pub(crate) fn error(&mut self, message: String) {
-        log::warn!("Import: {message}");
-        self.status.errors.push(message);
+    pub(crate) fn error(&mut self, failure: Failure) {
+        log::warn!("Import: {failure}");
+        self.status.errors.push(failure);
     }
 
     pub(crate) fn finish(mut self, import_id: Option<u64>) -> ImportStatus {

@@ -28,7 +28,7 @@ mod plan;
 pub use dates::{TAKEN_AT_FORMAT, UNDATED_FOLDER, format_taken_at};
 pub use device::PhoneSource;
 pub use engine::{ImportOptions, ImportOutcome, Importer, PlacedFile};
-pub use error::PhoneError;
+pub use error::{Failure, FailureKind, PhoneError};
 pub use fsutil::available_bytes;
 pub use journal::{ImportedFile, UndoReport, WORK_FOLDER, imported_files, list_imports, undo_import};
 pub use library::{LibraryIndex, MemoryLibraryIndex};

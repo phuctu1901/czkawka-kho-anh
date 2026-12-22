@@ -6,9 +6,9 @@ use std::{
     time::Duration,
 };
 
-use kho_anh_iphone::{ImportOutcome, ImportStage, ImportStatus, Importer, PhoneError, PlacedFile};
+use kho_anh_iphone::{ImportOutcome, ImportStage, Importer, PhoneError, PlacedFile};
 
-use super::{ImportTarget, index::DbLibraryIndex, phone_error};
+use super::{ImportStatus, ImportTarget, index::DbLibraryIndex, phone_error};
 use crate::{error::KhoResult, library::Library, model::IndexStage, scan};
 
 /// How often the import looks whether a running library scan has finished.
@@ -72,8 +72,8 @@ impl Library {
         }
         let index = DbLibraryIndex::new(&self.db);
         // The importer's last report says "not running"; for the app the run goes on until the index is updated.
-        let mut on_status = |status: &ImportStatus| {
-            let mut status = status.clone();
+        let mut on_status = |status: &kho_anh_iphone::ImportStatus| {
+            let mut status = ImportStatus::from(status);
             let finished = !status.running;
             status.running = true;
             if finished {

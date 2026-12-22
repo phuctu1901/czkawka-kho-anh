@@ -6,6 +6,7 @@
 //! the app, and are never logged; everything else is in the app settings.
 
 mod job;
+mod messages;
 mod moves;
 mod paths;
 mod restore;
@@ -30,8 +31,9 @@ use kho_anh_backup::{
     MemorySecretStore, OAuthClient, SecretStore,
 };
 
+pub use self::messages::backup_error;
 pub(crate) use self::moves::BackupMoves;
-pub use self::types::{BackupConfig, BackupState, BackupStatus, RemoteSummary, RestoreStatus, Stage, backup_error};
+pub use self::types::{BackupConfig, BackupState, BackupStatus, RemoteSummary, RestoreStatus, Stage};
 use crate::{
     db::Db,
     error::{KhoError, KhoResult},

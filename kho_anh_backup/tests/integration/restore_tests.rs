@@ -7,8 +7,8 @@ use std::{
 };
 
 use kho_anh_backup::{
-    Authenticator, BackupError, BackupKey, DriveClient, Endpoints, MemorySecretStore, RestoreEngine, RestoreOptions,
-    RestoreProgress, RestoreSelection, SourceFile, encrypt_stream,
+    Authenticator, BackupError, BackupKey, DriveClient, Endpoints, ErrorKind, MemorySecretStore, RestoreEngine,
+    RestoreOptions, RestoreProgress, RestoreSelection, SourceFile, encrypt_stream,
 };
 
 use crate::{Harness, KIB, NEVER, content, fast_retry, oauth_client, sign_in, tree};
@@ -130,9 +130,10 @@ fn subset_restore_and_unknown_paths() {
         .restore(&manifest, &selection, &target, &quiet, &NEVER)
         .unwrap();
     assert_eq!(summary.restored, 2);
+    assert_eq!(summary.failed.len(), 1);
     assert_eq!(
-        summary.failed,
-        [("nope.jpg".to_owned(), "not in the backup".to_owned())]
+        (summary.failed[0].path.as_str(), summary.failed[0].kind),
+        ("nope.jpg", ErrorKind::NotInBackup)
     );
     let restored: Vec<String> = tree(&target).into_iter().map(|(path, _)| path).collect();
     assert_eq!(restored, ["2024/05/IMG_0001.HEIC", "empty.txt"]);
@@ -213,7 +214,7 @@ fn corrupt_and_substituted_objects_are_rejected_by_blake3() {
     let failed: Vec<(&str, &str)> = summary
         .failed
         .iter()
-        .map(|(path, error)| (path.as_str(), error.as_str()))
+        .map(|failure| (failure.path.as_str(), failure.message.as_str()))
         .collect();
     assert_eq!(failed.len(), 2, "{failed:?}");
     assert!(
@@ -339,7 +340,7 @@ fn manifest_paths_cannot_escape_the_target() {
         summary
             .failed
             .iter()
-            .all(|(_, error)| error.contains("unsafe relative path"))
+            .all(|failure| failure.kind == ErrorKind::UnsafePath && failure.message.contains("unsafe relative path"))
     );
     assert!(!harness.dir.path().join("escaped.txt").exists());
 }

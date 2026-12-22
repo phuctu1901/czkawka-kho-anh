@@ -95,11 +95,7 @@ impl Run<'_> {
     fn record_failure(&self, file: &SourceFile, error: &BackupError) {
         log::warn!("backup of {:?} failed: {error}", file.relative_path);
         self.tracker.file_failed();
-        if let Err(state_error) = self
-            .engine
-            .state
-            .mark_file_failed(&file.relative_path, &error.to_string())
-        {
+        if let Err(state_error) = self.engine.state.mark_file_failed(&file.relative_path, error) {
             self.halt.store(true, Ordering::Relaxed);
             self.fatal
                 .lock()
@@ -232,10 +228,7 @@ impl Run<'_> {
                 if read_everything && untouched {
                     Ok(outcome)
                 } else {
-                    Err(BackupError::Io {
-                        context: format!("{:?} changed while it was being read", file.absolute_path),
-                        source: std::io::Error::other("size or modification time differs"),
-                    })
+                    Err(BackupError::SourceChanged(file.absolute_path.clone()))
                 }
             });
         let outcome = match encrypted {

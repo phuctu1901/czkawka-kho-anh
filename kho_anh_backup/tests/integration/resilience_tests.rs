@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use kho_anh_backup::{BackupError, FileState, SourceFile};
+use kho_anh_backup::{BackupError, ErrorKind, FileState, SourceFile};
 
 use crate::{
     Harness, KIB, NEVER,
@@ -164,7 +164,11 @@ fn unreadable_file_fails_alone() {
     assert_eq!((summary.uploaded, summary.failed), (5, 1));
     let failures = engine.state().failures().unwrap();
     assert_eq!(failures.len(), 1);
-    assert!(failures[0].1.contains("vanished.jpg"), "{failures:?}");
+    assert_eq!(
+        (failures[0].path.as_str(), failures[0].kind),
+        ("vanished.jpg", ErrorKind::FileNotFound)
+    );
+    assert!(failures[0].message.contains("vanished.jpg"), "{failures:?}");
 }
 
 #[test]

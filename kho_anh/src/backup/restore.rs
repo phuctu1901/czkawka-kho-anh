@@ -10,7 +10,7 @@ use kho_anh_backup::{
     BackupError, BackupKey, DriveClient, RestoreEngine, RestoreOptions, RestoreProgress, RestoreSelection,
 };
 
-use super::{RemoteSummary, RestoreStatus, backup_error, job::local_time, message, paths};
+use super::{RemoteSummary, RestoreStatus, backup_error, job::local_time, message, messages::file_error, paths};
 use crate::{
     error::{KhoError, KhoResult},
     library::Library,
@@ -164,10 +164,7 @@ impl Library {
                     .conflicts
                     .into_iter()
                     .map(|path| format!("{path}: đã có một tệp khác ở thư mục đích, giữ nguyên tệp đó"));
-                let failed = summary
-                    .failed
-                    .into_iter()
-                    .map(|(path, reason)| format!("{path}: {reason}"));
+                let failed = summary.failed.into_iter().map(|failure| file_error(&failure));
                 conflicts.chain(failed).collect()
             }
             Err(BackupError::Stopped) => Vec::new(),

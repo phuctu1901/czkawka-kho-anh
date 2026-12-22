@@ -9,7 +9,7 @@ use super::{
     STATUS_UPLOADING, SourceFile, StateCounts, StateStore, UploadSession,
 };
 use crate::{
-    error::Result,
+    error::{ErrorKind, FileFailure, Result},
     keys::ObjectId,
     manifest::{Manifest, ManifestFile, ManifestObject},
 };
@@ -183,12 +183,20 @@ impl StateStore {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Error text of every failed file.
-    pub fn failures(&self) -> Result<Vec<(String, String)>> {
+    /// Every failed file with the kind and English text of its error.
+    pub fn failures(&self) -> Result<Vec<FileFailure>> {
         let conn = self.lock();
-        let mut select =
-            conn.prepare("SELECT rel_path, COALESCE(error, '') FROM files WHERE status = ?1 ORDER BY rel_path")?;
-        let rows = select.query_map([STATUS_FAILED], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let mut select = conn.prepare(
+            "SELECT rel_path, COALESCE(error_kind, ''), COALESCE(error, '') FROM files WHERE status = ?1 \
+             ORDER BY rel_path",
+        )?;
+        let rows = select.query_map([STATUS_FAILED], |row| {
+            Ok(FileFailure {
+                path: row.get(0)?,
+                kind: ErrorKind::from_code(&row.get::<_, String>(1)?),
+                message: row.get(2)?,
+            })
+        })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 

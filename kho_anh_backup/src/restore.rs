@@ -16,7 +16,7 @@ use std::{
 use crate::{
     crypto,
     drive::DriveClient,
-    error::{BackupError, Result},
+    error::{BackupError, FileFailure, Result},
     keys::BackupKey,
     manifest::{Manifest, ManifestFile, ManifestObject, safe_relative_path},
     progress::{FileProgress, RestoreProgress, Tracker},
@@ -58,7 +58,7 @@ pub struct RestoreSummary {
     /// Paths where a different file exists; left untouched.
     pub conflicts: Vec<String>,
     /// Path and error of every file that could not be restored.
-    pub failed: Vec<(String, String)>,
+    pub failed: Vec<FileFailure>,
     pub stopped: bool,
 }
 
@@ -318,7 +318,7 @@ fn select<'a>(
             for path in paths {
                 match by_path.get(path.as_str()) {
                     Some(file) => selected.push(*file),
-                    None => summary.failed.push((path.clone(), "not in the backup".to_owned())),
+                    None => summary.failed.push(FileFailure::new(path, &BackupError::NotInBackup)),
                 }
             }
             selected.sort_by(|a, b| a.path.cmp(&b.path));
@@ -400,7 +400,7 @@ impl RestoreRun<'_> {
             Err(error) if error.is_fatal_for_run() => return Err(error),
             Err(error) => {
                 log::warn!("restore of {:?} failed: {error}", file.path);
-                summary.failed.push((file.path.clone(), error.to_string()));
+                summary.failed.push(FileFailure::new(&file.path, &error));
                 drop(summary);
                 progress.discard();
                 self.tracker.file_failed();

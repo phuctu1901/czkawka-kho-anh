@@ -6,9 +6,9 @@ use std::{
     sync::atomic::Ordering,
 };
 
-use kho_anh_iphone::{ImportRecord, UndoReport, list_imports, undo_import};
+use kho_anh_iphone::{ImportRecord, list_imports, undo_import};
 
-use super::phone_error;
+use super::{UndoResult, phone_error};
 use crate::{
     error::{KhoError, KhoResult},
     library::{Library, trash_context},
@@ -41,13 +41,13 @@ impl Library {
     }
 
     /// Moves the files of import `id` to the macOS Trash and drops them from the index.
-    pub fn undo_import(&self, id: u64) -> KhoResult<UndoReport> {
+    pub fn undo_import(&self, id: u64) -> KhoResult<UndoResult> {
         let context = trash_context();
         self.undo_import_with(id, &mut |path| context.delete(path).map_err(io::Error::other))
     }
 
     /// [`Library::undo_import`] with the way a file is removed left to the caller.
-    pub fn undo_import_with(&self, id: u64, remove: &mut dyn FnMut(&Path) -> io::Result<()>) -> KhoResult<UndoReport> {
+    pub fn undo_import_with(&self, id: u64, remove: &mut dyn FnMut(&Path) -> io::Result<()>) -> KhoResult<UndoResult> {
         if self.phone.running.load(Ordering::Acquire) {
             return Err(KhoError::Message(
                 "Đang nhập ảnh, hãy đợi xong rồi mới hoàn tác".to_string(),
@@ -76,6 +76,6 @@ impl Library {
             report.moved,
             report.errors.len()
         );
-        Ok(report)
+        Ok(UndoResult::from(&report))
     }
 }

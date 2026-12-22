@@ -104,7 +104,10 @@ Per group, in device order:
 5. Set the modification time to the capture time, flush the file, append the journal line (flushed), then move
    with a rename that never replaces (`renamex_np(RENAME_EXCL)`, check-then-rename where unsupported).
 
-A failing file is recorded in `ImportStatus::errors` and the run goes on. Cancel, an unplugged or locked device,
+A failing file is recorded in `ImportStatus::errors` as a `Failure` (`kind: FailureKind`, the file name, and the
+English text it displays and serializes as) and the run goes on. Every `PhoneError` maps to a `FailureKind`
+(`PhoneError::kind`, I/O errors split into not found, permission denied and disk full); the app words kinds in
+Vietnamese (`kho_anh/src/phone/messages.rs`), this crate's texts are for the log only. Cancel, an unplugged or locked device,
 or a journal that cannot be written end the run; what was placed stays placed and journaled. `Importer::run`
 returns `ImportOutcome` with the placed files for the app to index; the `indexing` stage is the app's to set.
 

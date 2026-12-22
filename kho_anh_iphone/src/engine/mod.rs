@@ -23,7 +23,7 @@ use self::{
     workspace::Workspace,
 };
 use crate::{
-    DeviceItem, ImportStage, ImportStatus, ItemKind, LibraryIndex, PhoneDevice, PhoneError, PhoneSource,
+    DeviceItem, Failure, ImportStage, ImportStatus, ItemKind, LibraryIndex, PhoneDevice, PhoneError, PhoneSource,
     dates::{dated_folder, exif_capture_date, format_taken_at, to_system_time},
     fsutil,
     journal::{ImportedFile, Journal},
@@ -55,7 +55,7 @@ pub struct ImportOutcome {
     pub placed: Vec<PlacedFile>,
     /// Device files skipped because the library has them, whether known before or found after the download.
     pub already_in_library: usize,
-    pub errors: Vec<String>,
+    pub errors: Vec<Failure>,
     pub cancelled: bool,
 }
 
@@ -191,7 +191,7 @@ impl<'a> Importer<'a> {
         match ended {
             Ok(()) => {}
             Err(PhoneError::Cancelled) => run.outcome.cancelled = true,
-            Err(e) => run.reporter.error(e.to_string()),
+            Err(e) => run.reporter.error(Failure::new(None, &e)),
         }
         Ok(run.outcome)
     }
@@ -264,7 +264,7 @@ impl Run<'_, '_> {
                 }
                 Err(e) if matches!(e, PhoneError::Cancelled) || e.ends_run() => return Err(e),
                 Err(e) => {
-                    self.reporter.error(format!("{}/{}: {e}", item.folder, item.name));
+                    self.reporter.error(Failure::new(Some(&item.name), &e));
                     self.reporter.item_done(item.size);
                 }
             }
@@ -294,9 +294,10 @@ impl Run<'_, '_> {
     fn verify(&self, item: &DeviceItem, downloaded: &Path) -> Result<Option<Fetched>, PhoneError> {
         let (blake3, size) = fsutil::hash_file(downloaded).map_err(|e| PhoneError::io(downloaded, e))?;
         if size != item.size {
-            return Err(PhoneError::Download {
+            return Err(PhoneError::SizeMismatch {
                 name: item.name.clone(),
-                message: format!("the device reports {} bytes, {size} were received", item.size),
+                expected: item.size,
+                received: size,
             });
         }
         if self.importer.index.has_hash(&blake3) || self.seen_hashes.contains(&blake3) {
@@ -320,17 +321,16 @@ impl Run<'_, '_> {
         fs::copy(staged, &copy).map_err(|e| PhoneError::io(&copy, e))?;
         if !fsutil::has_content(&copy, item.size, blake3) {
             remove_quietly(&copy);
-            return Err(PhoneError::Download {
+            return Err(PhoneError::CopyMismatch {
                 name: item.name.clone(),
-                message: "the copy on the destination differs from the download".to_string(),
             });
         }
         Ok(copy)
     }
 
-    fn fail_all(&mut self, files: &[Fetched], reason: &str) {
+    fn fail_all(&mut self, files: &[Fetched], reason: &PhoneError) {
         for file in files {
-            self.reporter.error(format!("{}: {reason}", file.item.name));
+            self.reporter.error(Failure::new(Some(&file.item.name), reason));
             self.reporter.item_done(file.item.size);
             remove_quietly(&file.path);
         }
@@ -347,8 +347,8 @@ impl Run<'_, '_> {
             .or(group.taken_at);
         let relative_folder = dated_folder(taken_at);
         let folder = self.destination.join(&relative_folder);
-        if let Err(e) = fs::create_dir_all(&folder) {
-            self.fail_all(&fetched, &format!("cannot create {folder:?}: {e}"));
+        if let Err(source) = fs::create_dir_all(&folder) {
+            self.fail_all(&fetched, &PhoneError::CreateFolder { path: folder, source });
             return Ok(());
         }
         let candidates: Vec<Candidate<'_>> = fetched
@@ -360,7 +360,7 @@ impl Run<'_, '_> {
             })
             .collect();
         let Some(slots) = assign_names(&folder, &candidates) else {
-            self.fail_all(&fetched, &format!("no free name left in {folder:?}"));
+            self.fail_all(&fetched, &PhoneError::NoFreeName(folder));
             return Ok(());
         };
 
@@ -409,9 +409,12 @@ impl Run<'_, '_> {
                     record,
                 });
             }
-            Err(e) => {
-                self.reporter
-                    .error(format!("{}: cannot move to {target:?}: {e}", record.name));
+            Err(source) => {
+                let error = PhoneError::Place {
+                    target: target.to_path_buf(),
+                    source,
+                };
+                self.reporter.error(Failure::new(Some(&record.name), &error));
                 remove_quietly(&file.path);
             }
         }

@@ -10,11 +10,10 @@ use std::{
 };
 
 use chrono::{Local, NaiveDateTime, TimeZone};
-use kho_anh_iphone::{
-    DeviceItem, ImportStage, ImportStatus, ItemKind, PhoneDevice, PhoneError, PhoneSource, TAKEN_AT_FORMAT,
-};
+use kho_anh_iphone::{DeviceItem, ImportStage, ItemKind, PhoneDevice, PhoneError, PhoneSource, TAKEN_AT_FORMAT};
 use kho_anh_ml::Backend;
 
+use super::ImportStatus;
 use crate::{
     library::Library,
     ml::MlEngine,
@@ -35,6 +34,8 @@ struct FakePhone {
     files: Vec<(DeviceItem, Vec<u8>)>,
     pause: Mutex<Option<Pause>>,
     downloads: AtomicUsize,
+    /// Names of files that arrive one byte short.
+    truncated: Vec<String>,
 }
 
 impl FakePhone {
@@ -85,7 +86,8 @@ impl PhoneSource for FakePhone {
         self.downloads.fetch_add(1, Ordering::SeqCst);
         let (_, bytes) = self.files.iter().find(|(file, _)| file.id == item.id).unwrap();
         let path = directory.join(&item.name);
-        fs::write(&path, bytes).unwrap();
+        let cut = usize::from(self.truncated.contains(&item.name));
+        fs::write(&path, &bytes[..bytes.len() - cut]).unwrap();
         progress(bytes.len() as u64);
         if let Some(pause) = self.pause.lock().unwrap().take() {
             pause.reached.send(()).unwrap();
@@ -321,4 +323,40 @@ fn import_needs_a_reachable_library_root() {
     s.library.db.set_roots(&[]).unwrap();
     let error = s.library.plan_import(DEVICE_ID, None).unwrap_err().to_string();
     assert!(error.contains("Chưa có thư mục thư viện"), "{error}");
+}
+
+#[test]
+fn file_errors_reach_the_ui_in_vietnamese_with_the_file_name() {
+    let mut phone = FakePhone::default();
+    phone.add("IMG_0001.JPG", "2024-03-05T10:00:00", b"arrives whole");
+    phone.add("IMG_0002.JPG", "2024-03-05T10:00:01", b"arrives one byte short");
+    phone.truncated.push("IMG_0002.JPG".to_string());
+    let s = setup(TestLibrary::new(), phone);
+    s.library.start_import(DEVICE_ID.to_string(), None).unwrap();
+    let status = wait_until_idle(&s.library);
+    assert_eq!((status.done, status.total), (2, 2));
+    assert_eq!(
+        status.errors,
+        ["IMG_0002.JPG: tải về không đủ dung lượng, sẽ nhập lại ở lần sau"]
+    );
+    let sent = s.statuses.lock().unwrap().last().unwrap().clone();
+    assert_eq!(
+        serde_json::to_value(&sent).unwrap()["errors"][0],
+        status.errors[0].as_str()
+    );
+
+    // Undo leaves a picture edited after the import where it is, and says so.
+    let placed = s.test.root.join("2024/03/IMG_0001.JPG");
+    fs::write(&placed, b"edited since").unwrap();
+    let id = status.last_import_id.unwrap();
+    let result = s
+        .library
+        .undo_import_with(id, &mut |path| fs::remove_file(path))
+        .unwrap();
+    assert_eq!(result.moved, 0);
+    assert_eq!(
+        result.errors,
+        ["IMG_0001.JPG: tệp đã bị sửa sau khi nhập nên được giữ nguyên"]
+    );
+    assert!(placed.is_file());
 }

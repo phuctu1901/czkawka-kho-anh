@@ -46,7 +46,7 @@ pub use drive::{
     Account, Authenticator, DriveClient, DriveFile, Endpoints, OAuthClient, PendingSignIn, RetryPolicy,
     SCOPE_DRIVE_FILE, UploadEvent, UploadRequest, UploadStatus,
 };
-pub use error::{BackupError, Result};
+pub use error::{BackupError, ErrorKind, FileFailure, Result};
 pub use keys::{BackupKey, ObjectId};
 pub use manifest::{DbSnapshot, MANIFEST_VERSION, Manifest, ManifestFile, ManifestObject};
 pub use progress::{BackupProgress, BackupStage, RestoreProgress};

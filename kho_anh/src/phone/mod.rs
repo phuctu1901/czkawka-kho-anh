@@ -10,6 +10,7 @@
 mod history;
 mod index;
 mod job;
+mod messages;
 #[cfg(test)]
 mod tests;
 
@@ -22,7 +23,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use kho_anh_iphone::{ImportPlan, ImportStage, ImportStatus, Importer, PhoneDevice, PhoneError, PhoneSource};
+use kho_anh_iphone::{ImportPlan, ImportStage, Importer, PhoneDevice, PhoneSource};
+
+use self::messages::phone_error;
+pub use self::messages::{ImportStatus, UndoResult};
 
 use self::index::DbLibraryIndex;
 use crate::{
@@ -119,29 +123,6 @@ impl PhoneImport {
             listener(status);
         }
     }
-}
-
-fn gigabytes(bytes: u64) -> String {
-    format!("{:.1} GB", bytes as f64 / 1e9)
-}
-
-/// What the user reads when the phone or the destination stops an import.
-fn phone_error(error: PhoneError) -> KhoError {
-    KhoError::Message(match error {
-        PhoneError::Unsupported => "Chỉ nhập được ảnh từ iPhone trên macOS".to_string(),
-        PhoneError::DeviceNotFound(_) => "iPhone không còn kết nối. Hãy cắm lại cáp rồi thử lại.".to_string(),
-        PhoneError::Locked => {
-            "iPhone đang khoá hoặc chưa tin cậy máy tính này. Hãy mở khoá iPhone và chọn \"Tin cậy\".".to_string()
-        }
-        PhoneError::Timeout(seconds) => format!("iPhone không phản hồi sau {seconds} giây"),
-        PhoneError::InsufficientSpace { needed, free, .. } => format!(
-            "Không đủ dung lượng trống ở thư mục đích: cần {}, còn {}",
-            gigabytes(needed),
-            gigabytes(free)
-        ),
-        PhoneError::Cancelled => "Đã huỷ".to_string(),
-        other => format!("Lỗi nhập ảnh từ iPhone: {other}"),
-    })
 }
 
 impl Library {

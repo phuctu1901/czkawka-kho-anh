@@ -11,7 +11,7 @@ use std::{
 
 use kho_anh_backup::{BackupEngine, BackupError, BackupHooks, BackupProgress, FileStatus, SourceFile, snapshot_sqlite};
 
-use super::{BackupStatus, Stage, backup_error, lock, message, paths::RootLabels};
+use super::{BackupStatus, Stage, backup_error, lock, message, messages::file_error, paths::RootLabels};
 use crate::{
     error::{KhoError, KhoResult},
     library::Library,
@@ -179,10 +179,11 @@ impl Library {
         };
         match engine.state().failures() {
             Ok(failures) if error.is_none() => {
-                if let Some((path, reason)) = failures.first() {
+                if let Some(first) = failures.first() {
                     error = Some(format!(
-                        "{} tệp chưa sao lưu được, ví dụ {path}: {reason}",
-                        failures.len()
+                        "{} tệp chưa sao lưu được, ví dụ {}",
+                        failures.len(),
+                        file_error(first)
                     ));
                 }
             }

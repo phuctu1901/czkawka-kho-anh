@@ -113,6 +113,15 @@ pending --encrypt, open session--> uploading(session uri, offset) --last byte, M
   manifest (append-only) and a full restore would recreate the file in both places. Files moved outside the app are
   not renamed: the next run recognizes their content (no upload) and the old path stays until pruned.
 
+## Errors
+
+`BackupError` displays in English, for logs. `BackupError::kind()` gives an `ErrorKind` without wording (I/O errors
+split into file not found, permission denied, disk full and other); a failed file is stored in the state store with
+that kind's stable code (`files.error_kind`, schema version 2, added by `ALTER TABLE` on open) next to the English
+text, and comes back from `StateStore::failures` and `RestoreSummary::failed` as `FileFailure { path, kind,
+message }`. The app words kinds in Vietnamese (`kho_anh/src/backup/messages.rs`). A code never changes meaning; an
+unknown code reads as `Io`.
+
 ## Hooks
 
 `BackupEngine::run_with(files, &dyn BackupHooks, stop)`; `run` is the same with a progress closure only. The hooks are

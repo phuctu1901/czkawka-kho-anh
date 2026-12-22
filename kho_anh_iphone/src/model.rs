@@ -3,6 +3,8 @@
 
 use serde::Serialize;
 
+use crate::Failure;
+
 /// A camera device seen by the browser (`PhoneDevice` of the API contract).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -116,7 +118,8 @@ pub struct ImportStatus {
     pub total: usize,
     pub done_bytes: u64,
     pub total_bytes: u64,
-    pub errors: Vec<String>,
+    /// Serialized as their English text; the app words them for the user from `kind` and `file`.
+    pub errors: Vec<Failure>,
     pub last_import_id: Option<u64>,
 }
 

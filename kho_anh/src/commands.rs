@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use kho_anh_iphone::{ImportPlan, ImportRecord, ImportStatus, PhoneDevice, UndoReport};
+use kho_anh_iphone::{ImportPlan, ImportRecord, PhoneDevice};
 use tauri::State;
 
 use crate::{
@@ -18,6 +18,7 @@ use crate::{
         Album, AssetDetail, AssetFilter, AssetSummary, EmptyTrashResult, IndexStatus, MapPoint, Memory, MlStatus,
         Person, TimelineBucket,
     },
+    phone::{ImportStatus, UndoResult},
 };
 
 type Lib<'a> = State<'a, Arc<Library>>;
@@ -215,7 +216,7 @@ pub async fn import_history(library: Lib<'_>) -> CommandResult<Vec<ImportRecord>
 }
 
 #[tauri::command(rename_all = "camelCase")]
-pub async fn undo_import(library: Lib<'_>, id: u64) -> CommandResult<UndoReport> {
+pub async fn undo_import(library: Lib<'_>, id: u64) -> CommandResult<UndoResult> {
     blocking(&library, move |l| l.undo_import(id)).await
 }
 

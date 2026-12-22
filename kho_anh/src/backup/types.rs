@@ -1,9 +1,7 @@
 //! Backup types shared with the frontend, see the API contract.
 
-use kho_anh_backup::{BackupError, BackupStage, FileStatus};
+use kho_anh_backup::{BackupStage, FileStatus};
 use serde::Serialize;
-
-use crate::error::KhoError;
 
 #[derive(Serialize, Clone, PartialEq, Eq, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -104,32 +102,4 @@ impl From<FileStatus> for BackupState {
             FileStatus::Failed => Self::Failed,
         }
     }
-}
-
-/// What the user reads when the backup cannot go on. The crate's messages never contain secrets.
-pub fn backup_error(error: BackupError) -> KhoError {
-    KhoError::Message(match error {
-        BackupError::SignInRequired => {
-            "Chưa đăng nhập Google hoặc phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.".to_string()
-        }
-        BackupError::SignIn(reason) if reason.contains("timed out") => {
-            "Đã chờ 5 phút mà chưa thấy đăng nhập xong trong trình duyệt. Hãy thử lại.".to_string()
-        }
-        BackupError::SignIn(reason) => format!("Đăng nhập Google không thành công: {reason}"),
-        BackupError::Network(reason) => format!("Không kết nối được tới Google (mất mạng?): {reason}"),
-        BackupError::QuotaExceeded => {
-            "Google Drive đã hết dung lượng. Hãy mua thêm dung lượng rồi chạy lại; phần đã tải lên không mất."
-                .to_string()
-        }
-        BackupError::InvalidRecoveryCode => "Mã khôi phục không hợp lệ. Hãy kiểm tra lại từng ký tự.".to_string(),
-        BackupError::KeyMissing => "Chưa có khoá mã hoá. Hãy tạo khoá hoặc nhập mã khôi phục trước.".to_string(),
-        BackupError::NoRemoteBackup => "Không tìm thấy bản sao lưu trên tài khoản Google này. Phải dùng đúng OAuth \
-                                        client (cùng dự án Google Cloud) đã tạo bản sao lưu."
-            .to_string(),
-        BackupError::Decrypt(reason) => {
-            format!("Không giải mã được bản sao lưu (mã khôi phục không phải mã đã dùng khi sao lưu?): {reason}")
-        }
-        BackupError::Stopped => "Đã dừng".to_string(),
-        other => format!("Lỗi sao lưu: {other}"),
-    })
 }

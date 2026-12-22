@@ -13,8 +13,8 @@ use std::{
 
 use common::{DEVICE_ID, FakePhone, jpeg_with_exif_date, unix};
 use kho_anh_iphone::{
-    Decision, ImportOptions, ImportOutcome, ImportStage, ImportStatus, Importer, MemoryLibraryIndex, PhoneError,
-    WORK_FOLDER, imported_files, list_imports, undo_import,
+    Decision, FailureKind, ImportOptions, ImportOutcome, ImportStage, ImportStatus, Importer, MemoryLibraryIndex,
+    PhoneError, WORK_FOLDER, imported_files, list_imports, undo_import,
 };
 
 const ROLL: &str = "DCIM/100APPLE";
@@ -347,8 +347,24 @@ fn a_failing_file_does_not_stop_the_others() {
 
     assert_eq!(names_in(&library.path().join("2024/03")), vec!["IMG_0003.HEIC"]);
     assert_eq!(outcome.errors.len(), 2);
-    assert!(outcome.errors[0].contains("IMG_0001.HEIC"));
-    assert!(outcome.errors[1].contains("17 bytes"), "{}", outcome.errors[1]);
+    let kinds: Vec<(FailureKind, Option<&str>)> = outcome
+        .errors
+        .iter()
+        .map(|failure| (failure.kind, failure.file.as_deref()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (FailureKind::Download, Some("IMG_0001.HEIC")),
+            (FailureKind::SizeMismatch, Some("IMG_0002.HEIC"))
+        ]
+    );
+    assert!(outcome.errors[0].to_string().starts_with("IMG_0001.HEIC: "));
+    assert!(
+        outcome.errors[1].to_string().contains("17 bytes"),
+        "{}",
+        outcome.errors[1]
+    );
     assert_eq!((last.done, last.total, last.errors.len()), (3, 3, 2));
     assert_eq!(
         imported_files(library.path(), outcome.import_id.unwrap())

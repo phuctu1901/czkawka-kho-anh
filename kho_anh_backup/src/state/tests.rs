@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use super::*;
+use crate::error::ErrorKind;
 use crate::manifest::{Manifest, ManifestFile, ManifestObject};
 
 fn source(path: &str, size: u64, mtime_ns: i64) -> SourceFile {
@@ -107,14 +108,18 @@ fn failed_files_are_retried_on_the_next_run() {
     let state = StateStore::open_in_memory().unwrap();
     let files = [source("a.jpg", 100, 1)];
     state.plan_run(&files, 1).unwrap();
-    state.mark_file_failed("a.jpg", "disk on fire").unwrap();
+    state
+        .mark_file_failed("a.jpg", &BackupError::Protocol("disk on fire".to_owned()))
+        .unwrap();
     assert_eq!(
         state.file("a.jpg").unwrap().unwrap().state,
-        FileState::Failed("disk on fire".to_owned())
+        FileState::Failed("unexpected response from Google Drive: disk on fire".to_owned())
     );
+    let failures = state.failures().unwrap();
+    assert_eq!(failures.len(), 1);
     assert_eq!(
-        state.failures().unwrap(),
-        vec![("a.jpg".to_owned(), "disk on fire".to_owned())]
+        (failures[0].path.as_str(), failures[0].kind),
+        ("a.jpg", ErrorKind::Protocol)
     );
     assert_eq!(state.counts().unwrap().failed, 1);
 
@@ -185,7 +190,7 @@ fn counts_and_statuses_by_state() {
     state.begin_upload("b", &in_flight(2)).unwrap();
     state.begin_upload("c", &in_flight(3)).unwrap();
     state.finish_upload(&object_id(3), "drive-3").unwrap();
-    state.mark_file_failed("d", "nope").unwrap();
+    state.mark_file_failed("d", &BackupError::SessionExpired).unwrap();
     assert_eq!(
         state.counts().unwrap(),
         StateCounts {
@@ -253,7 +258,9 @@ fn unfinished_work_for_vanished_files_is_forgotten() {
     state.begin_upload("done.jpg", &in_flight(1)).unwrap();
     state.finish_upload(&object_id(1), "drive-1").unwrap();
     state.begin_upload("half.mov", &in_flight(2)).unwrap();
-    state.mark_file_failed("failed.jpg", "nope").unwrap();
+    state
+        .mark_file_failed("failed.jpg", &BackupError::SessionExpired)
+        .unwrap();
     state.begin_upload("kept.mov", &in_flight(4)).unwrap();
 
     state.plan_run(&[source("kept.mov", 4, 1)], 2).unwrap();
@@ -402,4 +409,53 @@ fn renamed_file_keeps_its_upload_and_marks_the_manifest_dirty() {
     assert_eq!(files[0].object.object_id, object_id(2));
     assert_eq!(state.unreferenced_objects().unwrap()[0].object_id, object_id(1));
     assert!(state.rename_file("2024/a.jpg", "2024/a.jpg").unwrap());
+}
+
+#[test]
+fn failures_carry_their_kind_and_a_version_1_database_is_upgraded() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.sqlite");
+    let old = Connection::open(&path).unwrap();
+    old.execute_batch(
+        "CREATE TABLE files (rel_path TEXT PRIMARY KEY, size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, \
+         object_id TEXT, status INTEGER NOT NULL, error TEXT, last_seen_run INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID; \
+         CREATE INDEX files_object ON files (object_id); \
+         CREATE TABLE objects (object_id TEXT PRIMARY KEY, blake3 TEXT NOT NULL, plain_size INTEGER NOT NULL, \
+         cipher_size INTEGER NOT NULL, cipher_md5 TEXT NOT NULL, drive_file_id TEXT, session_uri TEXT, \
+         upload_offset INTEGER NOT NULL DEFAULT 0, temp_name TEXT) WITHOUT ROWID; \
+         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID; \
+         INSERT INTO files VALUES ('old.jpg', 5, 1, NULL, 3, 'read \"old.jpg\": gone', 1); \
+         INSERT INTO files VALUES ('done.jpg', 5, 1, NULL, 0, NULL, 1); \
+         PRAGMA user_version = 1;",
+    )
+    .unwrap();
+    drop(old);
+
+    let state = StateStore::open(&path).unwrap();
+    let version: i32 = state
+        .lock()
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 2);
+    // A failure recorded before kinds existed keeps its text and reads as a plain I/O error.
+    let failures = state.failures().unwrap();
+    assert_eq!(failures.len(), 1);
+    assert_eq!(
+        (failures[0].path.as_str(), failures[0].kind),
+        ("old.jpg", ErrorKind::Io)
+    );
+    assert!(failures[0].message.contains("gone"));
+
+    let missing = BackupError::io("read \"done.jpg\"")(std::io::Error::from(std::io::ErrorKind::NotFound));
+    state.mark_file_failed("done.jpg", &missing).unwrap();
+    drop(state);
+    let state = StateStore::open(&path).unwrap();
+    let failures = state.failures().unwrap();
+    assert_eq!(failures[0].path, "done.jpg");
+    assert_eq!(failures[0].kind, ErrorKind::FileNotFound);
+    assert!(failures[0].message.starts_with("read \"done.jpg\""));
+    assert_eq!(
+        state.file("done.jpg").unwrap().unwrap().state,
+        FileState::Failed(failures[0].message.clone())
+    );
 }
