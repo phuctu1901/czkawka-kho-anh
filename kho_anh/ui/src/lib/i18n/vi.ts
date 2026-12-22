@@ -238,6 +238,7 @@ export const vi = {
     empty: 'Chưa nhận diện được khuôn mặt nào',
     emptyHint: 'Bật AI trong Cài đặt để gom ảnh theo khuôn mặt.',
     unnamed: 'Thêm tên',
+    unnamedPerson: 'Người chưa đặt tên',
     namePlaceholder: 'Nhập tên',
     hide: 'Ẩn người này',
     unhide: 'Hiện người này',
@@ -402,6 +403,7 @@ export const vi = {
       `${done.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} mục`,
     keepConnected: 'Giữ iPhone cắm cáp và mở khoá cho đến khi nhập xong.',
     cancel: 'Dừng nhập',
+    cancelHint: 'Ảnh đã chép xong vẫn được giữ; lần sau nhập tiếp phần còn lại.',
     cancelling: 'Đang dừng…',
     doneTitle: 'Nhập xong',
     doneWithErrors: 'Nhập xong, có mục bị lỗi',
@@ -414,9 +416,9 @@ export const vi = {
     history: 'Các lần nhập trước',
     historyEmpty: 'Chưa có lần nhập nào.',
     historyItem: (n: number, size: string) => `${n.toLocaleString('vi-VN')} tệp · ${size}`,
-    undo: 'Hoàn tác',
-    undone: 'Đã hoàn tác',
-    undoTitle: 'Hoàn tác lần nhập này?',
+    undo: 'Gỡ lần nhập…',
+    undone: 'Đã gỡ',
+    undoTitle: 'Gỡ lần nhập này?',
     undoBody: (n: number, device: string, date: string) =>
       `${n.toLocaleString('vi-VN')} tệp đã nhập từ "${device}" lúc ${date} sẽ được chuyển vào Thùng rác của macOS ` +
       'và gỡ khỏi Kho Ảnh. Ảnh trên iPhone không bị đụng tới. ' +
@@ -489,6 +491,14 @@ export const vi = {
     recoveryAck: 'Tôi đã cất mã khôi phục ở nơi an toàn',
 
     dashboard: 'Tình trạng sao lưu',
+    setupDone: 'Thiết lập: ứng dụng Google, tài khoản và khoá mã hoá',
+    stopHint: 'Dừng lúc nào cũng được; tệp đã tải lên vẫn được giữ.',
+    waitRestore: 'Đang khôi phục. Chờ xong hoặc dừng khôi phục rồi mới sao lưu được.',
+    waitBackup: 'Đang sao lưu. Chờ xong hoặc dừng sao lưu rồi mới khôi phục được.',
+    restoreNeedTarget: 'Chọn thư mục nhận tệp trước.',
+    restoreConfirmTitle: 'Khôi phục toàn bộ từ Drive?',
+    restoreConfirmBody: (target: string) =>
+      `Kho Ảnh sẽ tải mọi tệp đã sao lưu về và giải mã vào thư mục:\n${target}\n\nViệc này có thể mất nhiều giờ và cần đủ chỗ trống trên ổ đĩa. Bạn dừng được bất cứ lúc nào.`,
     stage: {
       idle: 'Đang nghỉ',
       encrypting: 'Đang mã hoá',
@@ -581,8 +591,8 @@ export const vi = {
     neverTitle: 'Chưa quét lần nào',
     neverHint: 'Bấm "Quét" để bắt đầu. Việc quét chỉ đọc, không thay đổi tệp nào.',
     promise:
-      'Không công cụ nào ở đây xoá tệp khỏi ổ đĩa. "Xoá" chỉ chuyển ảnh vào Thùng rác của Kho Ảnh, ' +
-      'bạn khôi phục lại được bất cứ lúc nào cho đến khi tự dọn sạch Thùng rác.',
+      'Không công cụ nào ở đây xoá tệp khỏi ổ đĩa. Ảnh bạn chọn chỉ được chuyển vào Thùng rác của Kho Ảnh, ' +
+      'và khôi phục lại được bất cứ lúc nào cho đến khi bạn tự dọn sạch Thùng rác.',
 
     none: {
       duplicates: 'Không có ảnh trùng',
@@ -613,19 +623,19 @@ export const vi = {
     keepSuggested: 'Giữ (gợi ý)',
     keepSuggestedHint:
       'Bản nên giữ: ưu tiên ảnh nằm trong album hoặc được yêu thích, có ngày chụp, độ phân giải cao hơn, tên gọn hơn.',
-    willTrash: 'Xoá',
-    tick: 'Chọn để xoá',
+    willTrash: 'Vào Thùng rác',
+    tick: 'Chọn để chuyển vào Thùng rác',
     untick: 'Bỏ chọn, giữ lại bản này',
     keepOneTitle: 'Phải giữ lại ít nhất một bản',
     keepOne:
-      'Không thể chọn xoá mọi bản trong nhóm, vì như vậy sẽ không còn bản nào của ảnh này. ' +
-      'Muốn xoá bản này, hãy bỏ chọn một bản khác trước.',
+      'Không thể chọn mọi bản trong nhóm, vì như vậy sẽ không còn bản nào của ảnh này trong thư viện. ' +
+      'Muốn bỏ bản này, hãy bỏ chọn một bản khác trước.',
     inAlbums: (n: number) => `Trong ${n.toLocaleString('vi-VN')} album`,
     noDims: 'Không rõ kích thước',
     noDate: 'Không rõ ngày',
     similarTo: (pct: number) => `giống ${pct.toLocaleString('vi-VN')}%`,
     openViewer: 'Mở ảnh',
-    trashGroup: (n: number) => `Xoá các bản đã chọn (${n.toLocaleString('vi-VN')})`,
+    trashGroup: (n: number) => `Chuyển ${n.toLocaleString('vi-VN')} bản vào Thùng rác`,
     skipGroup: 'Bỏ qua nhóm',
     skipGroupHint: 'Ẩn nhóm này, kể cả ở các lần quét sau',
     skipConfirmTitle: 'Bỏ qua nhóm này?',
@@ -636,7 +646,9 @@ export const vi = {
     selectExtras: 'Chọn tất cả bản thừa',
     clearSelection: 'Bỏ chọn tất cả',
     selectedCount: (n: number) => `Đã chọn ${n.toLocaleString('vi-VN')} mục`,
-    trashSelected: (n: number) => `Xoá ${n.toLocaleString('vi-VN')} mục đã chọn`,
+    trashSelected: (n: number) => `Chuyển ${n.toLocaleString('vi-VN')} mục vào Thùng rác`,
+    selectedElsewhere: (n: number) => `Gồm ${n.toLocaleString('vi-VN')} mục ở các trang khác`,
+    brokenTabs: 'Lọc ảnh hỏng',
     confirmTrashTitle: (n: number) => `Chuyển ${n.toLocaleString('vi-VN')} mục vào Thùng rác?`,
     confirmTrashBody:
       'Các mục này được chuyển vào Thùng rác của Kho Ảnh và biến mất khỏi thư viện. Tệp gốc vẫn nằm nguyên trên ổ đĩa. ' +
@@ -672,8 +684,8 @@ export const vi = {
     reliable: 'Đáng tin',
     unreliable: 'Cần tự kiểm tra',
     noGoodCopy:
-      'Không tìm thấy bản tốt. Nếu xoá, bạn có thể mất ảnh này. Hãy thử mở tệp bằng ứng dụng khác trước.',
-    selectReliable: 'Chọn tất cả ảnh hỏng có bản tốt đáng tin',
+      'Không tìm thấy bản tốt. Nếu dọn Thùng rác sau khi bỏ những ảnh này, bạn có thể mất chúng. Hãy thử mở tệp bằng ứng dụng khác trước.',
+    selectReliable: 'Chọn ảnh có bản tốt đáng tin',
     noReliable: 'Không có ảnh hỏng nào có bản tốt đáng tin.',
     reveal: 'Hiện trong Finder',
     confirmBrokenRisky: (n: number) =>
@@ -732,6 +744,8 @@ export const vi = {
       confirmButton: 'Sắp xếp',
       running: 'Đang sắp xếp',
       keepDrive: 'Đừng rút ổ đĩa cho đến khi sắp xếp xong.',
+      stopHint: 'Dừng được giữa chừng: tệp đã chuyển vẫn ở thư mục mới và hoàn tác được.',
+      applyHint: 'Hoàn tác được trong danh sách bên dưới.',
       done: (n: number) => `Đã chuyển ${n.toLocaleString('vi-VN')} tệp vào thư mục mới`,
       finished: 'Đã sắp xếp xong',
       stoppedTitle: 'Đã dừng sắp xếp giữa chừng',
@@ -763,8 +777,18 @@ export const vi = {
     pastePath: 'Hoặc dán đường dẫn thư mục',
     pathPlaceholder: '/Volumes/…/Ảnh',
     add: 'Thêm',
-    remove: 'Gỡ',
+    remove: 'Gỡ khỏi thư viện',
     noRoots: 'Chưa có thư mục nào',
+    rootOffline: 'Chưa cắm ổ',
+    rootNew: 'Mới, chưa lưu',
+    discard: 'Bỏ thay đổi',
+    scanAfterSave: 'Lưu danh sách thư mục trước khi quét',
+    removeTitle: (n: number) => (n === 1 ? 'Gỡ thư mục này khỏi thư viện?' : `Gỡ ${n} thư mục khỏi thư viện?`),
+    removeBody:
+      'Ảnh trong thư mục bị gỡ sẽ không còn hiện trong Kho Ảnh. Tệp trên ổ đĩa không bị xoá hay di chuyển; thêm lại thư mục và quét là ảnh hiện trở lại.',
+    removeConfirm: 'Gỡ và quét lại',
+    scanBackground: 'Việc quét chạy nền: bạn cứ dùng Kho Ảnh bình thường, tiến độ luôn hiện ở góc dưới bên trái.',
+    aiBackground: 'Phân tích chạy nền: bạn cứ dùng Kho Ảnh bình thường.',
     saveAndScan: 'Lưu và quét',
     scan: 'Quét thư viện',
     scanning: 'Đang quét…',

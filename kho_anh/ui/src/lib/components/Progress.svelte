@@ -37,5 +37,6 @@
 <style>
   .big {
     height: 10px;
+    margin: 12px 0 8px;
   }
 </style>
