@@ -5,20 +5,29 @@
   --bg-hover: #eceef6;
   --fg: #1b1b1f;
   --fg-muted: #5f6270;
-  --fg-subtle: #8a8d99;
+  --fg-subtle: #6f7280;
   --primary: #4250af;
   --primary-fg: #ffffff;
   --primary-soft: rgba(66, 80, 175, 0.12);
   --border: #e2e3ea;
+  /* Outline of things you type into or tick: 3:1 against the page. */
+  --border-strong: #8d909c;
   --danger: #c62828;
   --danger-soft: rgba(198, 40, 40, 0.1);
   --warn: #8a5300;
   --warn-soft: rgba(230, 150, 0, 0.16);
-  --ok: #2e7d32;
+  --ok: #2a7330;
   --ok-soft: rgba(46, 125, 50, 0.12);
   --tile-bg: #e7e8ee;
+  --track: #dfe0e8;
   --overlay: rgba(0, 0, 0, 0.45);
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  --toast-bg: #1f2133;
+  --toast-fg: #ffffff;
+  --danger-solid: #c62828;
+  --danger-solid-fg: #ffffff;
+  /* Exponential ease-out: state changes settle quickly without a bounce. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --radius: 12px;
   --sidebar-w: 256px;
   --topbar-h: 64px;
@@ -27,18 +36,20 @@
   color-scheme: light;
 }
 
-:root.dark {
+:root.dark,
+.force-dark {
   --bg: #0a0a0a;
   --bg-elevated: #1c1c1e;
   --bg-muted: #212121;
   --bg-hover: #26272b;
   --fg: #e8e8ec;
   --fg-muted: #a6a8b3;
-  --fg-subtle: #7c7e88;
+  --fg-subtle: #8f919c;
   --primary: #accbfa;
   --primary-fg: #0a1a3a;
   --primary-soft: rgba(172, 203, 250, 0.14);
   --border: #2c2d31;
+  --border-strong: #6e717c;
   --danger: #ff8a80;
   --danger-soft: rgba(255, 138, 128, 0.14);
   --warn: #ffcc80;
@@ -46,8 +57,13 @@
   --ok: #a5d6a7;
   --ok-soft: rgba(165, 214, 167, 0.14);
   --tile-bg: #1d1e22;
+  --track: #37383f;
   --overlay: rgba(0, 0, 0, 0.6);
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+  --toast-bg: #e8e8ec;
+  --toast-fg: #111114;
+  --danger-solid: #ff8a80;
+  --danger-solid-fg: #2a0000;
   color-scheme: dark;
 }
 
@@ -74,6 +90,24 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-user-select: none;
   user-select: none;
+  accent-color: var(--primary);
+  caret-color: var(--primary);
+}
+
+::selection {
+  background: var(--primary-soft);
+  color: var(--fg);
+}
+
+/* Scroll areas follow the theme instead of the browser default. */
+* {
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 input,
@@ -85,9 +119,15 @@ textarea,
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
+}
+
+::placeholder {
+  color: var(--fg-subtle);
+  opacity: 1;
 }
 
 a {
@@ -119,7 +159,9 @@ img {
   cursor: pointer;
   font-weight: 600;
   white-space: nowrap;
-  transition: background 0.15s;
+  transition:
+    background 0.15s,
+    filter 0.15s;
 }
 .btn:hover:not(:disabled) {
   background: var(--bg-hover);
@@ -138,12 +180,17 @@ img {
   background: var(--primary);
 }
 .btn.danger {
-  background: var(--danger);
-  color: #fff;
+  background: var(--danger-solid);
+  color: var(--danger-solid-fg);
   border-color: transparent;
 }
-:root.dark .btn.danger {
-  color: #2a0000;
+.btn.danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--danger-solid);
+}
+/* A ghost or outlined button whose action removes something. */
+.btn.danger-text {
+  color: var(--danger);
 }
 .btn.ghost {
   border-color: transparent;
@@ -178,13 +225,20 @@ img {
   height: 40px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: var(--bg);
   outline: none;
   min-width: 0;
 }
 .input:focus {
   border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.input[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px var(--danger-soft);
 }
 
 .page {
@@ -194,8 +248,9 @@ img {
 }
 
 .page-title {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   margin: 0;
 }
 
@@ -229,6 +284,18 @@ img {
   margin: 8px 0 0;
   color: var(--fg);
 }
+.empty-state p {
+  margin: 0;
+  max-width: 52ch;
+}
+.empty-state .btn {
+  margin-top: 12px;
+}
+.empty-state .detail {
+  font-size: 13px;
+  -webkit-user-select: text;
+  user-select: text;
+}
 
 .card {
   background: var(--bg-elevated);
@@ -240,13 +307,31 @@ img {
 .progress {
   height: 6px;
   border-radius: 999px;
-  background: var(--bg-muted);
+  background: var(--track);
   overflow: hidden;
 }
 .progress > div {
   height: 100%;
+  border-radius: inherit;
   background: var(--primary);
-  transition: width 0.3s;
+  transition: width 0.3s var(--ease-out);
+}
+/* Total not known yet: a moving segment shows the job is alive. */
+.progress.indeterminate > div {
+  width: 30% !important;
+  animation: progress-slide 1.4s ease-in-out infinite;
+}
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(334%);
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- card pages (iPhone import, backup) ---- */
@@ -358,4 +443,141 @@ details > summary {
 /* Header rendered inside a timeline's scroll area: align with its grid padding. */
 .timeline-header {
   padding: 16px 72px 0 24px;
+}
+
+/* ---- shared form pieces (settings, backup, cleanup) ---- */
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-muted);
+  flex: none;
+}
+.segmented button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.segmented button:hover:not(.on):not(:disabled) {
+  color: var(--fg);
+}
+.segmented button.on {
+  background: var(--bg-elevated);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.segmented button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--border-strong);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s var(--ease-out);
+}
+.switch:checked {
+  background: var(--primary);
+}
+:root.dark .switch:checked::after {
+  background: var(--primary-fg);
+}
+.switch:checked::after {
+  transform: translateX(16px);
+}
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A bordered list of rows inside a card (history, folders, options). */
+.row-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.row-list > * {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 8px 8px 14px;
+}
+.row-list > * + * {
+  border-top: 1px solid var(--border);
+}
+
+/* Placeholder block while a grid or list loads. */
+.skeleton-block {
+  background: var(--tile-bg);
+  border-radius: 12px;
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Motion carries state here, so reduced motion keeps the state change and drops the travel. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+  .progress > div,
+  .switch::after {
+    transition: none;
+  }
+  .progress.indeterminate > div {
+    animation: none;
+    width: 100% !important;
+    opacity: 0.45;
+  }
+  .skeleton-block {
+    animation: none;
+  }
+  .spinner {
+    animation-duration: 2.4s;
+  }
 }

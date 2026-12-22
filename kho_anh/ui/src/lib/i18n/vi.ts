@@ -21,11 +21,13 @@ export const vi = {
     similar: 'Ảnh giống nhau',
     broken: 'Ảnh hỏng',
     organize: 'Sắp xếp thư mục',
+    label: 'Các mục chính',
   },
 
   common: {
     cancel: 'Huỷ',
     close: 'Đóng',
+    undo: 'Hoàn tác',
     save: 'Lưu',
     create: 'Tạo',
     delete: 'Xoá',
@@ -35,14 +37,83 @@ export const vi = {
     retry: 'Thử lại',
     back: 'Quay lại',
     unknown: 'Không rõ',
+    errorHint: 'Ảnh của bạn không bị ảnh hưởng. Hãy thử lại; nếu vẫn lỗi, đóng rồi mở lại Kho Ảnh.',
     photos: (n: number) => `${n.toLocaleString('vi-VN')} ảnh`,
     items: (n: number) => `${n.toLocaleString('vi-VN')} mục`,
   },
 
   topbar: {
     searchPlaceholder: 'Tìm ảnh của bạn',
+    searchLabel: 'Tìm ảnh',
     themeToggle: 'Đổi giao diện sáng/tối',
     clearSearch: 'Xoá tìm kiếm',
+    shortcuts: 'Phím tắt',
+  },
+
+  shell: {
+    starting: 'Đang mở thư viện…',
+    offlineTitle: 'Ổ đĩa thư viện chưa cắm',
+    offlineShort: 'Chỉ xem được ảnh thu nhỏ',
+    offlineLong:
+      'Ổ đĩa chứa thư viện chưa được cắm. Bạn vẫn duyệt được ảnh thu nhỏ; cắm ổ để xem ảnh gốc, phát video, nhập ảnh và sắp xếp thư mục.',
+  },
+
+  jobs: {
+    heading: 'Việc đang chạy',
+    title: {
+      index: 'Quét thư viện',
+      ai: 'Phân tích AI',
+      import: 'Nhập từ iPhone',
+      backup: 'Sao lưu',
+      restore: 'Khôi phục từ Drive',
+    },
+    scanOf: (tool: string) => `Quét ${tool.toLowerCase()}`,
+    aiDownloading: 'Đang tải mô hình',
+    aiPreparing: 'Đang chuẩn bị mô hình',
+    aiAnalyzing: 'Đang phân tích ảnh',
+    files: (done: number, total: number) =>
+      `${done.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} tệp`,
+    photos: (done: number, total: number) =>
+      `${done.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} ảnh`,
+    open: (title: string) => `Mở trang "${title}"`,
+    etaUnderMinute: 'còn dưới 1 phút',
+    etaMinutes: (n: number) => `còn khoảng ${n} phút`,
+    etaHours: (h: number, m: number) => (m > 0 && m < 60 ? `còn khoảng ${h} giờ ${m} phút` : `còn khoảng ${m >= 60 ? h + 1 : h} giờ`),
+  },
+
+  shortcuts: {
+    title: 'Phím tắt',
+    groups: [
+      {
+        name: 'Mọi nơi',
+        keys: [
+          { keys: ['/'], label: 'Tìm ảnh' },
+          { keys: ['?'], label: 'Mở bảng phím tắt này' },
+          { keys: ['Esc'], label: 'Đóng, hoặc bỏ chọn' },
+        ],
+      },
+      {
+        name: 'Dòng thời gian',
+        keys: [
+          { keys: ['←', '→', '↑', '↓'], label: 'Di chuyển giữa các ảnh' },
+          { keys: ['Enter'], label: 'Mở ảnh' },
+          { keys: ['Dấu cách'], label: 'Chọn hoặc bỏ chọn ảnh' },
+          { keys: ['Shift', 'bấm'], label: 'Chọn cả một dải ảnh' },
+          { keys: ['⌘', 'A'], label: 'Chọn mọi ảnh đã tải' },
+        ],
+      },
+      {
+        name: 'Khi xem ảnh',
+        keys: [
+          { keys: ['←', '→'], label: 'Ảnh trước, ảnh tiếp' },
+          { keys: ['F'], label: 'Yêu thích' },
+          { keys: ['I'], label: 'Hiện hoặc ẩn thông tin' },
+          { keys: ['+', '−'], label: 'Phóng to, thu nhỏ (0 để về vừa khung)' },
+          { keys: ['Dấu cách'], label: 'Phát hoặc dừng video, Live Photo' },
+          { keys: ['⌫'], label: 'Chuyển vào Thùng rác (hoàn tác được)' },
+        ],
+      },
+    ],
   },
 
   theme: {
@@ -55,18 +126,30 @@ export const vi = {
   timeline: {
     undated: 'Không rõ ngày',
     empty: 'Chưa có ảnh nào',
-    emptyHint: 'Thêm thư mục ảnh trong Cài đặt rồi bấm "Quét thư viện".',
+    emptyHint:
+      'Thư mục thư viện chưa có ảnh hay video nào. Thêm thư mục khác trong Cài đặt, hoặc bấm "Quét thư viện" ở đó nếu bạn vừa chép ảnh vào.',
+    openSettings: 'Mở Cài đặt',
+    offlineEmptyHint: 'Cắm ổ đĩa chứa thư viện, rồi vào Cài đặt bấm "Quét thư viện" để ảnh hiện ở đây.',
     selectDay: 'Chọn cả ngày',
     deselectDay: 'Bỏ chọn cả ngày',
     loadError: 'Không tải được dòng thời gian',
+    monthError: 'Không tải được ảnh của tháng này.',
+    someSelected: 'Đã chọn một phần',
+    scrubber: 'Thanh thời gian',
+    selectedLoaded: (n: number, total: number) =>
+      `Đã chọn ${n.toLocaleString('vi-VN')} trong ${total.toLocaleString('vi-VN')} mục. Phần còn lại chưa tải; cuộn tới đó rồi chọn tiếp.`,
+    scanningTitle: 'Đang quét thư viện',
+    scanningHint: 'Ảnh sẽ hiện dần ở đây trong lúc quét. Lần quét đầu của thư viện lớn có thể mất hơn mười phút.',
   },
 
   tile: {
     select: 'Chọn',
+    deselect: 'Bỏ chọn',
+    photo: 'Ảnh',
     favorite: 'Yêu thích',
     livePhoto: 'Ảnh động (Live Photo)',
     broken: 'Không đọc được tệp',
-    offline: 'Ngoại tuyến — không tìm thấy tệp',
+    offline: 'Ngoại tuyến: ổ đĩa chưa cắm hoặc tệp đã bị di chuyển',
     video: 'Video',
   },
 
@@ -76,9 +159,10 @@ export const vi = {
     favorite: 'Yêu thích',
     unfavorite: 'Bỏ yêu thích',
     addToAlbum: 'Thêm vào album',
-    trash: 'Xoá',
+    trash: 'Chuyển vào Thùng rác',
     restore: 'Khôi phục',
-    deleteForever: 'Xoá khỏi thư viện',
+    deleteForever: 'Chuyển vào Thùng rác macOS',
+    label: 'Thao tác với ảnh đã chọn',
     removeFromAlbum: 'Gỡ khỏi album',
     selectAll: 'Chọn tất cả',
   },
@@ -111,6 +195,14 @@ export const vi = {
     untitled: 'Album không tên',
     empty: 'Chưa có album nào',
     emptyHint: 'Chọn ảnh trong dòng thời gian rồi bấm "Thêm vào album", hoặc tạo album mới.',
+    loadError: 'Không tải được danh sách album',
+    backToList: 'Về danh sách album',
+    renameAction: 'Đổi tên album',
+    deleteAction: 'Xoá album (ảnh vẫn còn trong thư viện)',
+    emptyAlbumHint: 'Mở dòng thời gian, chọn ảnh rồi bấm "Thêm vào album".',
+    goToPhotos: 'Mở dòng thời gian',
+    renameOf: (name: string) => `Đổi tên album "${name}"`,
+    deleteOf: (name: string) => `Xoá album "${name}"`,
     deleteTitle: 'Xoá album?',
     deleteBody: (name: string) =>
       `Album "${name}" sẽ bị xoá. Ảnh trong album vẫn còn nguyên trong thư viện.`,
@@ -128,15 +220,16 @@ export const vi = {
   trash: {
     title: 'Thùng rác',
     empty: 'Thùng rác trống',
-    emptyHint: 'Ảnh đã xoá sẽ nằm ở đây cho đến khi bạn dọn sạch thùng rác.',
-    info: 'Ảnh trong Thùng rác chỉ bị ẩn khỏi thư viện. Tệp gốc vẫn nằm nguyên trên ổ đĩa.',
+    emptyHint: 'Ảnh bạn chuyển vào Thùng rác sẽ nằm ở đây, và khôi phục được bất cứ lúc nào, cho đến khi bạn dọn sạch.',
+    info:
+      'Ảnh trong Thùng rác chỉ bị ẩn khỏi thư viện; tệp gốc vẫn nằm nguyên trên ổ đĩa và khôi phục được bất cứ lúc nào. Chỉ khi bạn "Dọn sạch thùng rác", tệp mới được chuyển sang Thùng rác của macOS.',
     restoreAll: 'Khôi phục tất cả',
     emptyAll: 'Dọn sạch thùng rác',
     confirmTitle: 'Dọn sạch thùng rác?',
     confirmBody: (n: number) =>
       `${n.toLocaleString('vi-VN')} tệp sẽ được chuyển vào Thùng rác của macOS và gỡ khỏi Kho Ảnh. ` +
       'Bạn vẫn lấy lại được trong Thùng rác của macOS cho đến khi dọn Thùng rác ở đó.',
-    confirmSelectedTitle: 'Xoá khỏi thư viện?',
+    confirmSelectedTitle: 'Chuyển vào Thùng rác macOS?',
     confirmButton: 'Chuyển vào Thùng rác macOS',
   },
 
@@ -155,7 +248,16 @@ export const vi = {
     mergeAction: (n: number) => `Gộp ${n} người`,
     mergeConfirmTitle: 'Gộp những người này?',
     mergeConfirmBody: (target: string, n: number) =>
-      `${n} người sẽ được gộp vào "${target}". Không thể hoàn tác.`,
+      `${n} người sẽ được gộp vào "${target}". Ảnh không bị thay đổi, nhưng việc gộp không thể hoàn tác.`,
+    loadError: 'Không tải được danh sách người',
+    backToList: 'Về danh sách mọi người',
+    filter: 'Lọc theo tên',
+    filterNone: (q: string) => `Không có ai tên giống "${q}"`,
+    filterNoneHint: 'Người chưa đặt tên không hiện khi lọc. Xoá ô lọc để xem tất cả.',
+    clearFilter: 'Xoá ô lọc',
+    countOf: (n: number, total: number) => `${n.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')}`,
+    pickFor: (name: string) => `Chọn để gộp: ${name}`,
+    keepBadge: 'Giữ lại',
     faces: (n: number) => `${n.toLocaleString('vi-VN')} ảnh`,
     notFound: 'Không tìm thấy người này',
   },
@@ -163,6 +265,11 @@ export const vi = {
   map: {
     title: 'Bản đồ',
     empty: 'Chưa có ảnh nào có vị trí GPS',
+    emptyHint: 'Ảnh chụp bằng điện thoại có bật định vị sẽ hiện trên bản đồ sau khi quét.',
+    loadError: 'Không tải được vị trí ảnh',
+    loading: 'Đang tải vị trí ảnh…',
+    openPhoto: 'Mở ảnh',
+    closePanel: 'Đóng danh sách ảnh',
     selected: (n: number) => `${n.toLocaleString('vi-VN')} ảnh tại đây`,
     attribution: '© Những người đóng góp OpenStreetMap',
   },
@@ -176,7 +283,14 @@ export const vi = {
     searchTitle: 'Tìm kiếm',
     aiHint: "Tìm bằng câu mô tả như 'bãi biển lúc hoàng hôn' sau khi bật AI trong Cài đặt",
     results: (n: number, q: string) => `${n.toLocaleString('vi-VN')} kết quả cho "${q}"`,
+    resultsCapped: (n: number, q: string) =>
+      `Hiện ${n.toLocaleString('vi-VN')} kết quả đầu tiên cho "${q}". Thêm từ khoá để thu hẹp.`,
     noResults: (q: string) => `Không tìm thấy ảnh nào cho "${q}"`,
+    noResultsHint:
+      'Thử từ khoá ngắn hơn, tên tệp, tên máy ảnh hoặc năm chụp. Muốn tìm bằng câu mô tả như "bãi biển lúc hoàng hôn", hãy bật AI trong Cài đặt.',
+    noResultsHintAi: 'Thử mô tả khác đi hoặc ngắn hơn, hay tìm theo tên tệp, tên máy ảnh, năm chụp.',
+    searching: (q: string) => `Đang tìm "${q}"…`,
+    searchError: 'Không tìm kiếm được',
     prompt: 'Nhập từ khoá để tìm: tên tệp, máy ảnh, ngày tháng hoặc mô tả.',
   },
 
@@ -196,22 +310,27 @@ export const vi = {
     next: 'Ảnh tiếp',
     favorite: 'Yêu thích',
     unfavorite: 'Bỏ yêu thích',
-    trash: 'Xoá',
+    label: 'Xem ảnh',
+    trash: 'Chuyển vào Thùng rác',
     restore: 'Khôi phục',
     addToAlbum: 'Thêm vào album',
     info: 'Thông tin',
     reveal: 'Hiện trong Finder',
+    revealOffline: 'Cắm ổ đĩa thư viện để mở tệp này trong Finder',
+    spaceKey: 'Dấu cách',
     playLive: 'Phát Live Photo',
     stopLive: 'Dừng Live Photo',
     zoomIn: 'Phóng to',
     zoomOut: 'Thu nhỏ',
     broken: 'Không đọc được tệp này',
-    offline: 'Tệp đang ngoại tuyến (ổ đĩa chưa cắm hoặc tệp đã bị di chuyển)',
+    offline: 'Đang xem bản thu nhỏ. Cắm ổ đĩa thư viện để xem ảnh gốc.',
+    offlineVideo: 'Không phát được: tệp gốc nằm trên ổ đĩa chưa cắm. Cắm ổ đĩa thư viện rồi mở lại.',
     loadError: 'Không tải được ảnh',
   },
 
   info: {
     title: 'Thông tin',
+    close: 'Ẩn thông tin',
     details: 'Chi tiết',
     dateSource: {
       exif: 'Ngày từ EXIF',
@@ -226,7 +345,7 @@ export const vi = {
     path: 'Đường dẫn',
     camera: 'Máy ảnh',
     lens: 'Ống kính',
-    trashedAt: (d: string) => `Đã xoá lúc ${d}`,
+    trashedAt: (d: string) => `Vào Thùng rác lúc ${d}`,
     megapixels: (mp: string) => `${mp} MP`,
     backupState: {
       none: 'Chưa sao lưu',
@@ -679,7 +798,13 @@ export const vi = {
 
   welcome: {
     title: 'Chào mừng đến với Kho Ảnh',
-    body: 'Chọn thư mục chứa ảnh của bạn. Kho Ảnh sẽ lập chỉ mục để xem nhanh, không sửa hay di chuyển tệp nào.',
+    body: 'Chọn thư mục chứa ảnh và video của bạn để bắt đầu.',
+    facts: [
+      'Kho Ảnh chỉ đọc để lập chỉ mục: không sửa, không di chuyển, không xoá tệp nào.',
+      'Thư mục trên ổ cứng ngoài cũng được; khi rút ổ, bạn vẫn xem được ảnh thu nhỏ.',
+      'Lần quét đầu mất vài phút đến vài chục phút. Ảnh hiện dần và bạn dùng được ngay.',
+      'Sau này thêm thư mục khác trong Cài đặt.',
+    ],
     choose: 'Chọn thư mục ảnh',
     orPaste: 'hoặc dán đường dẫn',
     start: 'Bắt đầu',

@@ -1,15 +1,33 @@
 <script lang="ts">
-  import { mdiClose } from '@mdi/js';
+  import { mdiAlertCircleOutline, mdiClose } from '@mdi/js';
   import { t } from '../i18n';
-  import { toasts } from '../stores/toasts.svelte';
+  import { toasts, type Toast } from '../stores/toasts.svelte';
   import Icon from './Icon.svelte';
+
+  async function runAction(toast: Toast) {
+    toasts.dismiss(toast.id);
+    await toast.action?.run();
+  }
 </script>
 
-<div class="toasts" aria-live="polite">
+<div class="toasts">
   {#each toasts.items as toast (toast.id)}
-    <div class="toast" class:error={toast.kind === 'error'}>
-      <span>{toast.message}</span>
-      <button class="icon-btn" aria-label={t.common.close} onclick={() => toasts.dismiss(toast.id)}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="toast"
+      class:error={toast.kind === 'error'}
+      role={toast.kind === 'error' ? 'alert' : 'status'}
+      onpointerenter={() => toasts.hold(toast.id)}
+      onpointerleave={() => toasts.release(toast.id)}
+      onfocusin={() => toasts.hold(toast.id)}
+      onfocusout={() => toasts.release(toast.id)}
+    >
+      {#if toast.kind === 'error'}<Icon path={mdiAlertCircleOutline} size={20} />{/if}
+      <span class="message selectable">{toast.message}</span>
+      {#if toast.action}
+        <button class="action" onclick={() => runAction(toast)}>{toast.action.label}</button>
+      {/if}
+      <button class="icon-btn" aria-label={t.common.close} title={t.common.close} onclick={() => toasts.dismiss(toast.id)}>
         <Icon path={mdiClose} size={18} />
       </button>
     </div>
@@ -35,36 +53,56 @@
     align-items: center;
     gap: 8px;
     min-width: 260px;
-    max-width: 560px;
+    max-width: min(640px, calc(100vw - 48px));
     padding: 6px 6px 6px 18px;
     border-radius: 14px;
-    background: #1f2133;
-    color: #fff;
+    background: var(--toast-bg);
+    color: var(--toast-fg);
     box-shadow: var(--shadow);
-    animation: rise 0.18s ease;
+    animation: rise 0.22s var(--ease-out);
   }
-  :global(.dark) .toast {
-    background: #e8e8ec;
-    color: #111;
-  }
-  .toast span {
+  .message {
     flex: 1;
+    padding: 4px 0;
   }
   .toast.error {
-    background: var(--danger);
-    color: #fff;
+    background: var(--danger-solid);
+    color: var(--danger-solid-fg);
+    padding-left: 12px;
+  }
+  .action {
+    flex: none;
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .action:hover,
+  .icon-btn:hover {
+    background: rgba(127, 127, 127, 0.25);
   }
   .icon-btn {
     width: 32px;
     height: 32px;
   }
-  .icon-btn:hover {
-    background: rgba(127, 127, 127, 0.25);
+  .toast :global(:focus-visible) {
+    outline-color: currentColor;
   }
   @keyframes rise {
     from {
       transform: translateY(8px);
       opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .toast {
+      animation: none;
     }
   }
 </style>

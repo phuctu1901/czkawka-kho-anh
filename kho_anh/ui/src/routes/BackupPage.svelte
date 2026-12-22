@@ -553,7 +553,7 @@
 </div>
 
 {#if recoveryCode}
-  <Modal title={t.backup.recoveryTitle} width={520} onclose={closeRecovery}>
+  <Modal title={t.backup.recoveryTitle} width={520} dismissable={false} onclose={closeRecovery}>
     <p class="modal-text">{t.backup.recoveryOnce}</p>
     <div class="code-box">
       <code class="selectable">{recoveryCode}</code>

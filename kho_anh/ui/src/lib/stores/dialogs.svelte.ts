@@ -25,9 +25,10 @@ class Dialogs {
   confirmReq = $state<ConfirmRequest | null>(null);
   albumReq = $state<AlbumPickRequest | null>(null);
   promptReq = $state<PromptRequest | null>(null);
+  shortcutsOpen = $state(false);
 
   get anyOpen() {
-    return !!(this.confirmReq || this.albumReq || this.promptReq);
+    return !!(this.confirmReq || this.albumReq || this.promptReq || this.shortcutsOpen);
   }
 }
 
