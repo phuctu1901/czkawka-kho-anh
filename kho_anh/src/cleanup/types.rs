@@ -155,6 +155,14 @@ pub struct SimilarGroupsPage {
     pub groups: Vec<SimilarGroup>,
 }
 
+/// Result of `cleanup_ignored_groups`: the page type of the tool asked for, serialized as that page.
+#[derive(Serialize, Clone, PartialEq, Eq, Debug)]
+#[serde(untagged)]
+pub enum IgnoredGroups {
+    Duplicates(DuplicateGroupsPage),
+    Similar(SimilarGroupsPage),
+}
+
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub enum MatchedBy {

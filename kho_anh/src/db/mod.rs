@@ -3,6 +3,7 @@
 mod albums;
 mod assets;
 mod cleanup;
+mod cleanup_ignore;
 #[cfg(test)]
 mod cleanup_tests;
 mod filter;

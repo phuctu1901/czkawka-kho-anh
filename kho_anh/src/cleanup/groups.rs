@@ -6,8 +6,8 @@ use czkawka_core::tools::broken_files::good_copy::normalized_stem;
 use regex::Regex;
 
 use super::types::{
-    BrokenFilter, BrokenItemsPage, CleanupTool, DuplicateGroup, DuplicateGroupsPage, SimilarAsset, SimilarGroup,
-    SimilarGroupsPage,
+    BrokenFilter, BrokenItemsPage, CleanupTool, DuplicateGroup, DuplicateGroupsPage, IgnoredGroups, SimilarAsset,
+    SimilarGroup, SimilarGroupsPage,
 };
 use crate::{
     db::{Member, StoredGroup},
@@ -137,6 +137,35 @@ impl Library {
 
     pub fn cleanup_ignore_group(&self, tool: CleanupTool, group_id: i64) -> KhoResult<()> {
         self.db.ignore_cleanup_group(tool, group_id)
+    }
+
+    /// Brings a dismissed group back into the list of `tool`.
+    pub fn cleanup_unignore_group(&self, tool: CleanupTool, group_id: i64) -> KhoResult<()> {
+        self.db.unignore_cleanup_group(tool, group_id)
+    }
+
+    /// The groups the user dismissed, in the shape of the tool's group list (all of them, `total` counts them).
+    pub fn cleanup_ignored_groups(&self, tool: CleanupTool) -> KhoResult<IgnoredGroups> {
+        let groups = match tool {
+            CleanupTool::Duplicates | CleanupTool::Similar => self.db.ignored_cleanup_groups(tool)?,
+            CleanupTool::Broken | CleanupTool::Organize => {
+                return Err(KhoError::Message("Công cụ này không có nhóm nào để bỏ qua".to_string()));
+            }
+        };
+        let total = groups.len() as i64;
+        Ok(if tool == CleanupTool::Duplicates {
+            let groups: Vec<DuplicateGroup> = groups.into_iter().map(duplicate_group).collect();
+            IgnoredGroups::Duplicates(DuplicateGroupsPage {
+                total,
+                wasted_bytes: groups.iter().map(|group| group.wasted_bytes).sum(),
+                groups,
+            })
+        } else {
+            IgnoredGroups::Similar(SimilarGroupsPage {
+                total,
+                groups: groups.into_iter().map(similar_group).collect(),
+            })
+        })
     }
 
     /// Moves `ids` to the app trash unless that would empty a duplicate or similar group: the tools exist to

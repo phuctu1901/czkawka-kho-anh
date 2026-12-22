@@ -100,12 +100,12 @@ const LIVE_GROUPS: &str = "SELECT g.id, g.size, count(*) AS n FROM cleanup_group
      WHERE g.tool = ?1 AND g.ignored = 0 AND a.trashed_at IS NULL GROUP BY g.id HAVING n >= 2";
 
 /// Sorted asset ids as text: what a dismissed group is remembered by.
-fn members_key(mut ids: Vec<i64>) -> String {
+pub(super) fn members_key(mut ids: Vec<i64>) -> String {
     ids.sort_unstable();
     ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
 }
 
-fn members_of(conn: &Connection, condition: &str, values: Vec<Value>) -> KhoResult<Vec<StoredGroup>> {
+pub(super) fn members_of(conn: &Connection, condition: &str, values: Vec<Value>) -> KhoResult<Vec<StoredGroup>> {
     let sql = format!(
         "SELECT {}, g.id, g.size, m.distance FROM cleanup_group_assets m \
          JOIN cleanup_groups g ON g.id = m.group_id JOIN assets a ON a.id = m.asset_id \
@@ -204,30 +204,6 @@ impl Db {
             "g.tool = ? AND g.ignored = 0"
         };
         self.with(|conn| members_of(conn, condition, vec![Value::Text(tool.as_str().to_string())]))
-    }
-
-    /// Hides a group for good: it stays hidden when a later run finds the same assets together again.
-    pub fn ignore_cleanup_group(&self, tool: CleanupTool, group_id: i64) -> KhoResult<()> {
-        self.with(|conn| {
-            let tx = conn.transaction()?;
-            let members: Vec<i64> = tx
-                .prepare("SELECT asset_id FROM cleanup_group_assets WHERE group_id = ?")?
-                .query_map([group_id], |row| row.get(0))?
-                .collect::<Result<_, _>>()?;
-            let marked = tx.execute(
-                "UPDATE cleanup_groups SET ignored = 1 WHERE id = ?1 AND tool = ?2",
-                params![group_id, tool.as_str()],
-            )?;
-            if marked == 0 {
-                return Err(KhoError::NotFound(format!("nhóm #{group_id}")));
-            }
-            tx.execute(
-                "INSERT OR IGNORE INTO cleanup_ignored (tool, members) VALUES (?1, ?2)",
-                params![tool.as_str(), members_key(members)],
-            )?;
-            tx.commit()?;
-            Ok(())
-        })
     }
 
     /// Every visible file that takes part in duplicate detection; hidden Live Photo videos follow their picture.

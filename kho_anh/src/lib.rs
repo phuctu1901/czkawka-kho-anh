@@ -207,6 +207,8 @@ pub fn run() {
             commands::broken_items,
             commands::cleanup_select_extras,
             commands::cleanup_ignore_group,
+            commands::cleanup_unignore_group,
+            commands::cleanup_ignored_groups,
             commands::cleanup_trash,
             commands::organize_last_plan,
             commands::organize_plan,

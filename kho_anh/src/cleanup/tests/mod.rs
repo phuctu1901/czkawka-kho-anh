@@ -11,7 +11,7 @@ use std::{
 use imagia::{ColorType, Encode, Image, Subsampling};
 use kho_anh_ml::Backend;
 
-use super::types::{BrokenFilter, CleanupOptions, CleanupStatus, CleanupTool, MatchedBy, Similarity};
+use super::types::{BrokenFilter, CleanupOptions, CleanupStatus, CleanupTool, MatchedBy, SimilarGroup, Similarity};
 use crate::{
     db::Db,
     library::Library,
@@ -265,6 +265,7 @@ fn similar_pictures_are_grouped_from_thumbnails() {
     assert!(library.cleanup_select_extras(CleanupTool::Similar).unwrap().is_empty());
     run(&library, CleanupTool::Similar, Some(Similarity::Normal));
     assert_eq!(library.similar_groups(0, 10).unwrap().total, 0);
+    ignored_groups_are_listed_and_come_back(&library, &page.groups[0]);
     test.write("d/small-again.jpg", &pattern_jpeg(1, 480, 75));
     test.scan();
     run(&library, CleanupTool::Similar, Some(Similarity::Normal));
@@ -387,4 +388,61 @@ fn one_cleanup_job_at_a_time_and_it_can_be_stopped() {
     assert!(!status.running && status.stopped && status.finished_at.similar.is_none());
     assert_eq!(status.last_error, None);
     run(&library, CleanupTool::Duplicates, None);
+}
+
+/// With one similar group dismissed (`dismissed`, as it was listed before): it is listed as ignored in the shape
+/// of the group list, survives a new run, and un-ignoring brings it back for good. Leaves it dismissed again.
+fn ignored_groups_are_listed_and_come_back(library: &Arc<Library>, dismissed: &SimilarGroup) {
+    use crate::cleanup::types::IgnoredGroups;
+
+    let ignored_similar = || match library.cleanup_ignored_groups(CleanupTool::Similar).unwrap() {
+        IgnoredGroups::Similar(page) => page,
+        IgnoredGroups::Duplicates(_) => panic!("asked for similar groups"),
+    };
+    let page = ignored_similar();
+    assert_eq!(page.total, 1);
+    assert_eq!(page.groups[0].assets, dismissed.assets);
+    assert_eq!(page.groups[0].suggested_keep_id, dismissed.suggested_keep_id);
+    let json = serde_json::to_value(library.cleanup_ignored_groups(CleanupTool::Similar).unwrap()).unwrap();
+    assert_eq!(json["total"], 1);
+    assert!(json["groups"][0]["assets"][0]["distance"].is_i64() && json.get("wastedBytes").is_none());
+    let duplicates = serde_json::to_value(library.cleanup_ignored_groups(CleanupTool::Duplicates).unwrap()).unwrap();
+    assert_eq!(
+        (&duplicates["total"], &duplicates["wastedBytes"]),
+        (&0.into(), &0.into())
+    );
+    library.cleanup_ignored_groups(CleanupTool::Broken).unwrap_err();
+
+    // Only a group of that tool can be brought back.
+    let group_id = page.groups[0].id;
+    library
+        .cleanup_unignore_group(CleanupTool::Duplicates, group_id)
+        .unwrap_err();
+    library
+        .cleanup_unignore_group(CleanupTool::Similar, group_id + 1000)
+        .unwrap_err();
+    library.cleanup_unignore_group(CleanupTool::Similar, group_id).unwrap();
+    assert_eq!(ignored_similar().total, 0);
+    let listed = library.similar_groups(0, 10).unwrap();
+    assert_eq!((listed.total, listed.groups[0].id), (1, group_id));
+
+    // It stays listed after the next run, which rebuilds the groups from scratch.
+    run(library, CleanupTool::Similar, Some(Similarity::Normal));
+    let listed = library.similar_groups(0, 10).unwrap();
+    assert_eq!(listed.total, 1);
+    assert_eq!(ignored_similar().total, 0);
+
+    library
+        .cleanup_ignore_group(CleanupTool::Similar, listed.groups[0].id)
+        .unwrap();
+    assert_eq!(
+        (ignored_similar().total, library.similar_groups(0, 10).unwrap().total),
+        (1, 0)
+    );
+    // A trashed member takes the group out of the ignored list too: one picture is not a group.
+    let member = dismissed.assets[0].asset.summary.id;
+    library.db.trash_assets(&[member]).unwrap();
+    assert_eq!(ignored_similar().total, 0);
+    library.db.restore_assets(&[member]).unwrap();
+    assert_eq!(ignored_similar().total, 1);
 }

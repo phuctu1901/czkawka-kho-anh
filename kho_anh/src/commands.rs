@@ -9,8 +9,9 @@ use tauri::State;
 use crate::{
     backup::{BackupConfig, BackupStatus, RemoteSummary, RestoreStatus},
     cleanup::types::{
-        BrokenFilter, BrokenItemsPage, CleanupOptions, CleanupStatus, CleanupTool, DuplicateGroupsPage, OrganizeItem,
-        OrganizeLastPlan, OrganizeOptions, OrganizePlan, OrganizeRecord, OrganizeUndoResult, SimilarGroupsPage,
+        BrokenFilter, BrokenItemsPage, CleanupOptions, CleanupStatus, CleanupTool, DuplicateGroupsPage, IgnoredGroups,
+        OrganizeItem, OrganizeLastPlan, OrganizeOptions, OrganizePlan, OrganizeRecord, OrganizeUndoResult,
+        SimilarGroupsPage,
     },
     error::KhoResult,
     library::Library,
@@ -357,6 +358,16 @@ pub async fn broken_items(
 #[tauri::command(rename_all = "camelCase")]
 pub async fn cleanup_ignore_group(library: Lib<'_>, tool: CleanupTool, group_id: i64) -> CommandResult<()> {
     blocking(&library, move |l| l.cleanup_ignore_group(tool, group_id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn cleanup_unignore_group(library: Lib<'_>, tool: CleanupTool, group_id: i64) -> CommandResult<()> {
+    blocking(&library, move |l| l.cleanup_unignore_group(tool, group_id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn cleanup_ignored_groups(library: Lib<'_>, tool: CleanupTool) -> CommandResult<IgnoredGroups> {
+    blocking(&library, move |l| l.cleanup_ignored_groups(tool)).await
 }
 
 #[tauri::command(rename_all = "camelCase")]
