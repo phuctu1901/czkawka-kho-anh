@@ -2,6 +2,7 @@
   import { mdiCreationOutline, mdiImageSearchOutline } from '@mdi/js';
   import { api, errorMessage } from '../lib/api';
   import AssetGrid from '../lib/components/AssetGrid.svelte';
+  import ErrorState from '../lib/components/ErrorState.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import { t } from '../lib/i18n';
   import { applyToList, onChange } from '../lib/stores/changes';
@@ -15,9 +16,11 @@
 
   let results = $state<AssetSummary[] | null>(null);
   let error = $state<string | null>(null);
+  let attempt = $state(0);
 
   $effect(() => {
     const q = query.trim();
+    void attempt;
     results = null;
     error = null;
     if (!q) return;
@@ -49,16 +52,22 @@
   {#if !query.trim()}
     <p class="muted">{t.explore.prompt}</p>
   {:else if error}
-    <div class="empty-state"><h2>{error}</h2></div>
+    <ErrorState title={t.explore.searchError} detail={error} onretry={() => attempt++} />
   {:else if results === null}
-    <div class="empty-state"><div class="spinner"></div></div>
+    <div class="empty-state" role="status">
+      <div class="spinner"></div>
+      <p>{t.explore.searching(query.trim())}</p>
+    </div>
   {:else if results.length === 0}
     <div class="empty-state">
       <Icon path={mdiImageSearchOutline} size={56} />
-      <h2>{t.explore.noResults(query)}</h2>
+      <h2>{t.explore.noResults(query.trim())}</h2>
+      <p>{library.ml?.modelsReady ? t.explore.noResultsHintAi : t.explore.noResultsHint}</p>
     </div>
   {:else}
-    <p class="muted count">{t.explore.results(results.length, query)}</p>
+    <p class="muted count" role="status">
+      {results.length >= LIMIT ? t.explore.resultsCapped(LIMIT, query.trim()) : t.explore.results(results.length, query.trim())}
+    </p>
     <AssetGrid assets={results} />
   {/if}
 </div>

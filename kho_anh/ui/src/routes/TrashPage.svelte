@@ -45,7 +45,7 @@
       {/if}
     </div>
     {#if model.totalCount > 0}
-      <p class="muted trash-info">{t.trash.info}</p>
+      <p class="trash-info">{t.trash.info}</p>
     {/if}
   {/snippet}
   {#snippet empty()}
@@ -60,6 +60,8 @@
 <style>
   .trash-info {
     margin: -4px 72px 8px 24px;
+    max-width: 75ch;
     font-size: 13px;
+    color: var(--fg-muted);
   }
 </style>

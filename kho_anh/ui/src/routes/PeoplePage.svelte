@@ -1,7 +1,16 @@
 <script lang="ts">
-  import { mdiAccountMultipleOutline, mdiCheckCircle, mdiEyeOffOutline, mdiEyeOutline, mdiMerge } from '@mdi/js';
+  import {
+    mdiAccountMultipleOutline,
+    mdiCheckCircle,
+    mdiClose,
+    mdiEyeOffOutline,
+    mdiEyeOutline,
+    mdiMagnify,
+    mdiMerge,
+  } from '@mdi/js';
   import { api, errorMessage, mediaUrl } from '../lib/api';
   import EditableName from '../lib/components/EditableName.svelte';
+  import ErrorState from '../lib/components/ErrorState.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import { t } from '../lib/i18n';
   import { onChange } from '../lib/stores/changes';
@@ -16,14 +25,41 @@
   /** Ordered: the first picked person is the merge target. */
   let picked = $state<number[]>([]);
 
+  let loadError = $state<string | null>(null);
+  let filter = $state('');
+
+  /** Accent-insensitive, so "hoa" finds "Hoà" and "Hoa". */
+  const fold = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase();
+
+  const shown = $derived.by(() => {
+    const q = fold(filter.trim());
+    if (!people || !q) return people ?? [];
+    return people.filter((p) => p.name && fold(p.name).includes(q));
+  });
+
   function load() {
     api
       .listPeople(showHidden)
-      .then((p) => (people = p))
+      .then((p) => {
+        people = p;
+        loadError = null;
+      })
       .catch((e) => {
-        people = [];
-        toasts.error(errorMessage(e));
+        // Keep what is on screen; a failed refresh must not look like "nobody found".
+        if (people === null) loadError = errorMessage(e);
+        else toasts.error(errorMessage(e));
       });
+  }
+
+  function retry() {
+    loadError = null;
+    load();
   }
 
   $effect(() => {
@@ -63,7 +99,8 @@
     const ok = await confirmDialog({
       title: t.people.mergeConfirmTitle,
       body: t.people.mergeConfirmBody(target?.name || t.people.unnamed, picked.length),
-      confirmLabel: t.people.merge,
+      confirmLabel: t.people.mergeAction(picked.length),
+      danger: true,
     });
     if (!ok) return;
     try {
@@ -81,8 +118,23 @@
 <div class="page">
   <div class="page-header">
     <h1 class="page-title">{t.people.title}</h1>
-    {#if people}<span class="muted">{people.length.toLocaleString(t.locale)}</span>{/if}
+    {#if people}
+      <span class="muted tabular">
+        {filter.trim() ? t.people.countOf(shown.length, people.length) : people.length.toLocaleString(t.locale)}
+      </span>
+    {/if}
     <div class="spacer"></div>
+    {#if people && people.length > 12}
+      <div class="filter">
+        <Icon path={mdiMagnify} size={20} />
+        <input class="input" placeholder={t.people.filter} aria-label={t.people.filter} bind:value={filter} />
+        {#if filter}
+          <button class="icon-btn" aria-label={t.people.clearFilter} title={t.people.clearFilter} onclick={() => (filter = '')}>
+            <Icon path={mdiClose} size={18} />
+          </button>
+        {/if}
+      </div>
+    {/if}
     <label class="toggle">
       <input type="checkbox" bind:checked={showHidden} />
       {t.people.showHidden}
@@ -99,28 +151,49 @@
     {/if}
   </div>
   {#if merging}
-    <p class="muted hint">{t.people.mergeHint}</p>
+    <p class="notice hint">{t.people.mergeHint}</p>
   {/if}
 
-  {#if people === null}
-    <div class="empty-state"><div class="spinner"></div></div>
+  {#if loadError !== null}
+    <ErrorState title={t.people.loadError} detail={loadError} onretry={retry} />
+  {:else if people === null}
+    <div class="people" role="status" aria-label={t.common.loading}>
+      {#each { length: 12 } as _, i (i)}
+        <div class="person"><div class="face skeleton-block"></div></div>
+      {/each}
+    </div>
   {:else if people.length === 0}
     <div class="empty-state">
       <Icon path={mdiAccountMultipleOutline} size={56} />
       <h2>{t.people.empty}</h2>
       <p>{t.people.emptyHint}</p>
-      <a class="btn" href={href('/settings')}>{t.nav.settings}</a>
+      <a class="btn" href={href('/settings')}>{t.timeline.openSettings}</a>
+    </div>
+  {:else if shown.length === 0}
+    <div class="empty-state">
+      <Icon path={mdiAccountMultipleOutline} size={56} />
+      <h2>{t.people.filterNone(filter.trim())}</h2>
+      <p>{t.people.filterNoneHint}</p>
+      <button class="btn" onclick={() => (filter = '')}>{t.people.clearFilter}</button>
     </div>
   {:else}
     <div class="people">
-      {#each people as p (p.id)}
+      {#each shown as p (p.id)}
         {@const order = picked.indexOf(p.id)}
         <div class="person" class:hidden-person={p.hidden} class:picked={order >= 0}>
-          <a class="face" href={href(`/people/${p.id}`)} onclick={(e) => onCardClick(e, p)}>
+          <a
+            class="face"
+            href={href(`/people/${p.id}`)}
+            role={merging ? 'button' : undefined}
+            aria-pressed={merging ? order >= 0 : undefined}
+            aria-label={merging ? t.people.pickFor(p.name || t.people.unnamed) : p.name || t.people.unnamed}
+            onclick={(e) => onCardClick(e, p)}
+          >
             <img src={mediaUrl('face', p.coverFaceId)} alt="" loading="lazy" decoding="async" />
             {#if order >= 0}
               <span class="pick"><Icon path={mdiCheckCircle} size={28} /></span>
             {/if}
+            {#if order === 0}<span class="hidden-badge keep">{t.people.keepBadge}</span>{/if}
             {#if p.hidden}<span class="hidden-badge">{t.people.hiddenBadge}</span>{/if}
           </a>
           {#if !merging}
@@ -158,6 +231,28 @@
   .hint {
     margin: -4px 0 16px;
   }
+  .filter {
+    position: relative;
+    display: flex;
+    align-items: center;
+    color: var(--fg-muted);
+    margin-right: 8px;
+  }
+  .filter > :global(svg) {
+    position: absolute;
+    left: 10px;
+    pointer-events: none;
+  }
+  .filter .input {
+    width: 200px;
+    padding: 0 34px 0 36px;
+  }
+  .filter .icon-btn {
+    position: absolute;
+    right: 3px;
+    width: 30px;
+    height: 30px;
+  }
   .people {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -180,7 +275,19 @@
     overflow: hidden;
     background: var(--tile-bg);
     margin-bottom: 8px;
-    transition: transform 0.15s;
+    transition: transform 0.18s var(--ease-out);
+  }
+  .face:focus-visible {
+    outline-offset: 3px;
+  }
+  .keep {
+    background: var(--primary);
+    color: var(--primary-fg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .face {
+      transition: none;
+    }
   }
   .face img {
     width: 100%;

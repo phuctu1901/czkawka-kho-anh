@@ -68,23 +68,25 @@
 {#if album === null}
   <div class="empty-state">
     <h2>{t.albums.notFound}</h2>
-    <a class="btn" href={href('/albums')}>{t.common.back}</a>
+    <a class="btn" href={href('/albums')}>{t.albums.backToList}</a>
   </div>
 {:else}
   {#key model}
     <Timeline {model} context={{ kind: 'album', albumId: id }}>
       {#snippet top()}
         <div class="page-header timeline-header">
-          <a class="icon-btn" href={href('/albums')} aria-label={t.common.back}><Icon path={mdiArrowLeft} /></a>
+          <a class="icon-btn" href={href('/albums')} aria-label={t.albums.backToList} title={t.albums.backToList}>
+            <Icon path={mdiArrowLeft} />
+          </a>
           <div class="title-block">
             <h1 class="album-title">{album?.name || t.albums.untitled}</h1>
             {#if album}<span class="muted">{t.common.items(album.count)}</span>{/if}
           </div>
           <div class="spacer"></div>
-          <button class="icon-btn" title={t.common.rename} aria-label={t.common.rename} onclick={rename}>
+          <button class="icon-btn" title={t.albums.renameAction} aria-label={t.albums.renameAction} onclick={rename}>
             <Icon path={mdiPencilOutline} />
           </button>
-          <button class="icon-btn" title={t.common.delete} aria-label={t.common.delete} onclick={remove}>
+          <button class="icon-btn" title={t.albums.deleteAction} aria-label={t.albums.deleteAction} onclick={remove}>
             <Icon path={mdiDeleteOutline} />
           </button>
         </div>
@@ -93,7 +95,8 @@
         <div class="empty-state">
           <Icon path={mdiImageAlbum} size={56} />
           <h2>{t.albums.emptyAlbum}</h2>
-          <p>{t.albums.emptyHint}</p>
+          <p>{t.albums.emptyAlbumHint}</p>
+          <a class="btn primary" href={href('/photos')}>{t.albums.goToPhotos}</a>
         </div>
       {/snippet}
     </Timeline>
@@ -108,7 +111,7 @@
   }
   .album-title {
     margin: 0;
-    font-size: 28px;
+    font-size: 22px;
     font-weight: 600;
     letter-spacing: -0.01em;
     overflow: hidden;

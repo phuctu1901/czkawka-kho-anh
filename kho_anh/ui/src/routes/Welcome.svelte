@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mdiFolderOpenOutline, mdiImageFilterHdr } from '@mdi/js';
+  import { mdiCheck, mdiFolderOpenOutline, mdiImageFilterHdr } from '@mdi/js';
   import { errorMessage } from '../lib/api';
   import Icon from '../lib/components/Icon.svelte';
   import { pickFolder } from '../lib/folderPicker';
@@ -28,7 +28,12 @@
   <div class="box">
     <span class="logo"><Icon path={mdiImageFilterHdr} size={44} /></span>
     <h1>{t.welcome.title}</h1>
-    <p class="muted">{t.welcome.body}</p>
+    <p class="lead">{t.welcome.body}</p>
+    <ul class="facts">
+      {#each t.welcome.facts as fact (fact)}
+        <li><Icon path={mdiCheck} size={18} />{fact}</li>
+      {/each}
+    </ul>
     <button class="btn primary big" disabled={busy} onclick={async () => start(await pickFolder())}>
       <Icon path={mdiFolderOpenOutline} size={22} />{t.welcome.choose}
     </button>
@@ -52,10 +57,8 @@
     display: grid;
     place-items: center;
     padding: 24px;
-    background:
-      radial-gradient(circle at 20% 10%, var(--primary-soft), transparent 45%),
-      radial-gradient(circle at 80% 90%, var(--primary-soft), transparent 40%),
-      var(--bg);
+    overflow-y: auto;
+    background: var(--bg);
   }
   .box {
     max-width: 520px;
@@ -80,9 +83,30 @@
     font-size: 28px;
     letter-spacing: -0.02em;
   }
-  p {
-    margin: 0 0 12px;
+  .lead {
+    margin: 0;
     font-size: 15px;
+    color: var(--fg-muted);
+  }
+  .facts {
+    margin: 4px 0 16px;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+    color: var(--fg-muted);
+  }
+  .facts li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .facts :global(svg) {
+    flex: none;
+    margin-top: 1px;
+    color: var(--ok);
   }
   .big {
     height: 48px;

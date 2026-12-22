@@ -50,14 +50,17 @@
 {#if person === null}
   <div class="empty-state">
     <h2>{t.people.notFound}</h2>
-    <a class="btn" href={href('/people')}>{t.common.back}</a>
+    <a class="btn" href={href('/people')}>{t.people.backToList}</a>
   </div>
 {:else}
   {#key model}
     <Timeline {model}>
       {#snippet top()}
         <div class="page-header timeline-header">
-          <a class="icon-btn" href={href('/people')} aria-label={t.common.back}><Icon path={mdiArrowLeft} /></a>
+          <a class="icon-btn" href={href('/people')} aria-label={t.people.backToList} title={t.people.backToList}>
+            <Icon path={mdiArrowLeft} />
+          </a>
+          <h1 class="visually-hidden">{person?.name || t.people.title}</h1>
           {#if person}
             <img class="face" src={mediaUrl('face', person.coverFaceId)} alt="" />
             <div class="title-block">

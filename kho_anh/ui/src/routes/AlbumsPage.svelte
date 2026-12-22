@@ -1,6 +1,7 @@
 <script lang="ts">
   import { mdiDeleteOutline, mdiImageAlbum, mdiPencilOutline, mdiPlus } from '@mdi/js';
   import { api, errorMessage, mediaUrl } from '../lib/api';
+  import ErrorState from '../lib/components/ErrorState.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import { t } from '../lib/i18n';
   import { emitChange, onChange } from '../lib/stores/changes';
@@ -11,15 +12,25 @@
   import { formatShortDate } from '../lib/utils/date';
 
   let albums = $state<Album[] | null>(null);
+  let loadError = $state<string | null>(null);
 
   function load() {
     api
       .listAlbums()
-      .then((a) => (albums = a))
+      .then((a) => {
+        albums = a;
+        loadError = null;
+      })
       .catch((e) => {
-        albums = [];
-        toasts.error(errorMessage(e));
+        // Keep what is on screen; a failed refresh must not look like "no albums".
+        if (albums === null) loadError = errorMessage(e);
+        else toasts.error(errorMessage(e));
       });
+  }
+
+  function retry() {
+    loadError = null;
+    load();
   }
 
   $effect(() => {
@@ -85,19 +96,26 @@
     <button class="btn" onclick={create}><Icon path={mdiPlus} size={20} />{t.albums.create}</button>
   </div>
 
-  {#if albums === null}
-    <div class="empty-state"><div class="spinner"></div></div>
+  {#if loadError !== null}
+    <ErrorState title={t.albums.loadError} detail={loadError} onretry={retry} />
+  {:else if albums === null}
+    <div class="albums" role="status" aria-label={t.common.loading}>
+      {#each { length: 6 } as _, i (i)}
+        <div class="cover skeleton-block"></div>
+      {/each}
+    </div>
   {:else if albums.length === 0}
     <div class="empty-state">
       <Icon path={mdiImageAlbum} size={56} />
       <h2>{t.albums.empty}</h2>
       <p>{t.albums.emptyHint}</p>
+      <button class="btn primary" onclick={create}><Icon path={mdiPlus} size={20} />{t.albums.create}</button>
     </div>
   {:else}
     <div class="albums">
       {#each albums as album (album.id)}
         <div class="album">
-          <a class="cover" href={href(`/albums/${album.id}`)}>
+          <a class="cover" href={href(`/albums/${album.id}`)} tabindex="-1" aria-hidden="true">
             {#if album.coverId != null}
               <img src={mediaUrl('thumb', album.coverId)} alt="" loading="lazy" decoding="async" />
             {:else}
@@ -105,10 +123,20 @@
             {/if}
           </a>
           <div class="tools">
-            <button class="icon-btn" title={t.common.rename} aria-label={t.common.rename} onclick={() => rename(album)}>
+            <button
+              class="icon-btn"
+              title={t.common.rename}
+              aria-label={t.albums.renameOf(album.name || t.albums.untitled)}
+              onclick={() => rename(album)}
+            >
               <Icon path={mdiPencilOutline} size={20} />
             </button>
-            <button class="icon-btn" title={t.common.delete} aria-label={t.common.delete} onclick={() => remove(album)}>
+            <button
+              class="icon-btn"
+              title={t.albums.deleteTitle.replace('?', '')}
+              aria-label={t.albums.deleteOf(album.name || t.albums.untitled)}
+              onclick={() => remove(album)}
+            >
               <Icon path={mdiDeleteOutline} size={20} />
             </button>
           </div>
@@ -145,7 +173,12 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.25s;
+    transition: transform 0.25s var(--ease-out);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cover img {
+      transition: none;
+    }
   }
   .album:hover .cover img {
     transform: scale(1.04);

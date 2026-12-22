@@ -2,6 +2,7 @@
   import { mdiClose, mdiMapMarkerOffOutline } from '@mdi/js';
   import type * as Leaf from 'leaflet';
   import { api, errorMessage, mediaUrl } from '../lib/api';
+  import ErrorState from '../lib/components/ErrorState.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import { t } from '../lib/i18n';
   import {
@@ -22,9 +23,12 @@
   let points = $state<MapPoint[] | null>(null);
   let panelIds = $state<number[] | null>(null);
   let shown = $state(PAGE);
+  let loadError = $state<string | null>(null);
+  let attempt = $state(0);
 
   $effect(() => {
     if (!el) return;
+    void attempt;
     const container: HTMLDivElement = el;
     let map: Leaf.Map | null = null;
     let cluster: Leaf.FeatureGroup | null = null;
@@ -86,11 +90,14 @@
         .then((list) => {
           if (cancelled) return;
           points = list;
+          loadError = null;
           void render(list);
         })
         .catch((e) => {
-          points = [];
-          toasts.error(errorMessage(e));
+          if (cancelled) return;
+          // A failed first load is its own state, not "no photos with GPS".
+          if (points === null) loadError = errorMessage(e);
+          else toasts.error(errorMessage(e));
         });
     }
 
@@ -136,26 +143,36 @@
 </script>
 
 <div class="map-page">
+  <h1 class="visually-hidden">{t.map.title}</h1>
   <div class="map" bind:this={el}></div>
 
-  {#if points && points.length === 0}
+  {#if loadError !== null}
+    <div class="overlay-error">
+      <ErrorState title={t.map.loadError} detail={loadError} onretry={() => ((loadError = null), attempt++)} />
+    </div>
+  {:else if points === null}
+    <div class="overlay-empty" role="status">
+      <div class="spinner small"></div>
+      <span>{t.map.loading}</span>
+    </div>
+  {:else if points.length === 0}
     <div class="overlay-empty">
       <Icon path={mdiMapMarkerOffOutline} size={40} />
-      <span>{t.map.empty}</span>
+      <span><strong>{t.map.empty}</strong><br />{t.map.emptyHint}</span>
     </div>
   {/if}
 
   {#if panelIds}
-    <aside class="panel" onscroll={onPanelScroll}>
+    <aside class="panel" aria-label={t.map.selected(panelIds.length)} onscroll={onPanelScroll}>
       <header>
         <span>{t.map.selected(panelIds.length)}</span>
-        <button class="icon-btn" aria-label={t.common.close} onclick={() => (panelIds = null)}>
+        <button class="icon-btn" aria-label={t.map.closePanel} title={t.map.closePanel} onclick={() => (panelIds = null)}>
           <Icon path={mdiClose} />
         </button>
       </header>
       <div class="thumbs">
         {#each panelIds.slice(0, shown) as id (id)}
-          <button class="thumb" onclick={() => open(id)}>
+          <button class="thumb" aria-label={t.map.openPhoto} onclick={() => open(id)}>
             <img src={mediaUrl('thumb', id)} alt="" loading="lazy" decoding="async" />
           </button>
         {/each}
@@ -209,6 +226,17 @@
     border-radius: 14px;
     background: var(--bg-elevated);
     box-shadow: var(--shadow);
+  }
+  .overlay-error {
+    position: absolute;
+    inset: 0;
+    z-index: 500;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+  }
+  .thumb:focus-visible {
+    outline-offset: -2px;
   }
   .panel {
     width: 360px;
