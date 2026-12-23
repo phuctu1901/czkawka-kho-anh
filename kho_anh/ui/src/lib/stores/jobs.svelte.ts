@@ -6,8 +6,9 @@ import { backup } from './backup.svelte';
 import { cleanup } from './cleanup.svelte';
 import { library } from './library.svelte';
 import { phone } from './phone.svelte';
+import { wifi } from './wifi.svelte';
 
-export type JobId = 'index' | 'ai' | 'import' | 'backup' | 'restore' | 'cleanup';
+export type JobId = 'index' | 'ai' | 'import' | 'wifi' | 'backup' | 'restore' | 'cleanup';
 
 export interface Job {
   id: JobId;
@@ -92,6 +93,19 @@ class Jobs {
       });
     }
 
+    const receiving = wifi.status?.receiving;
+    if (receiving && (receiving.active > 0 || receiving.indexing)) {
+      // Files arrive one by one and the phone does not say how many will follow, so there is no total.
+      out.push({
+        id: 'wifi',
+        title: t.jobs.title.wifi,
+        stage: receiving.active > 0 ? t.wifi.receiving : t.wifi.indexing,
+        fraction: null,
+        detail: t.wifi.receivedCount(receiving.stored),
+        path: '/iphone',
+      });
+    }
+
     const bak = backup.status;
     if (bak?.running) {
       out.push({
@@ -136,6 +150,7 @@ class Jobs {
   /** Follows every job source from app start. Safe to call more than once. */
   init() {
     phone.watch();
+    wifi.watch();
     backup.watch();
     void cleanup.init();
     $effect.root(() => {

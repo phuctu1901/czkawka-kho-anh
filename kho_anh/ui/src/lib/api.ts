@@ -40,6 +40,8 @@ import type {
   SimilarGroupsPage,
   TimelineBucket,
   UndoImportResult,
+  WifiSettings,
+  WifiStatus,
 } from './types';
 
 export const api = {
@@ -96,6 +98,14 @@ export const api = {
   importHistory: () => invoke<ImportRecord[]>('import_history'),
   /** Moves that import's files to the macOS Trash and removes them from the index. */
   undoImport: (id: number) => invoke<UndoImportResult>('undo_import', { id }),
+
+  wifiStatus: () => invoke<WifiStatus>('wifi_status'),
+  /** Restarts the server; a port that cannot be opened comes back as `status.error`, not as a rejection. */
+  wifiSetSettings: (settings: WifiSettings) => invoke<WifiStatus>('wifi_set_settings', { settings }),
+  /** Creates or changes the account the phone signs in with. The password is never returned. */
+  wifiSetOwner: (email: string, password: string) => invoke<WifiStatus>('wifi_set_owner', { email, password }),
+  wifiRevokeDevice: (id: string) => invoke<WifiStatus>('wifi_revoke_device', { id }),
+  wifiRevokeAll: () => invoke<WifiStatus>('wifi_revoke_all'),
 
   backupConfig: () => invoke<BackupConfig>('backup_config'),
   backupSetClient: (clientId: string, clientSecret: string) =>
@@ -170,6 +180,8 @@ export const events = {
     listen<PhoneDevice[]>('phone-devices', (e) => cb(e.payload)),
   onImportStatus: (cb: (s: ImportStatus) => void): Promise<UnlistenFn> =>
     listen<ImportStatus>('import-status', (e) => cb(e.payload)),
+  onWifiStatus: (cb: (s: WifiStatus) => void): Promise<UnlistenFn> =>
+    listen<WifiStatus>('wifi-status', (e) => cb(e.payload)),
   onBackupStatus: (cb: (s: BackupStatus) => void): Promise<UnlistenFn> =>
     listen<BackupStatus>('backup-status', (e) => cb(e.payload)),
   onRestoreStatus: (cb: (s: RestoreStatus) => void): Promise<UnlistenFn> =>

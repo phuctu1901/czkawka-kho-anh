@@ -28,6 +28,7 @@ import type {
 import { cleanupHandlers } from './fixture-cleanup';
 import { phoneBackupHandlers } from './fixture-phone-backup';
 import { fixtureDims, fixtureIsVideo, rand } from './fixture-shared';
+import { wifiHandlers } from './fixture-wifi';
 
 const shell = new URLSearchParams(location.search);
 const driveOffline = shell.get('drive') === 'offline';
@@ -373,6 +374,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
   reveal_in_finder: () => null,
   'plugin:dialog|open': () => '/Users/demo/Pictures',
   ...phoneBackupHandlers,
+  ...wifiHandlers,
   ...cleanupHandlers((id) => (byId.get(id) && !byId.get(id)!.trashedAt ? detail(id) : null)),
 };
 

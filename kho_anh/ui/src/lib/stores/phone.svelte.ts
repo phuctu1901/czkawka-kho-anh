@@ -64,6 +64,12 @@ class Phone {
     if (wasRunning && !s.running) this.libraryChanged();
   }
 
+  /** Files arrived from somewhere else (Wi-Fi uploads): plans and the history are stale. */
+  historyChanged() {
+    this.revision++;
+    api.importHistory().then((h) => (this.history = h)).catch(() => {});
+  }
+
   private libraryChanged() {
     this.revision++;
     emitChange({ type: 'reload' });

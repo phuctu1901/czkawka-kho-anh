@@ -191,6 +191,63 @@ export interface UndoImportResult {
   errors: string[];
 }
 
+/** Settings of the Wi-Fi backup server the Immich phone app uploads to. */
+export interface WifiSettings {
+  enabled: boolean;
+  port: number;
+  /** `null` = the iPhone import's destination (the first library folder). */
+  destination: string | null;
+  /** `false` = only this Mac can connect (testing). */
+  allInterfaces: boolean;
+}
+
+export interface WifiDevice {
+  id: string;
+  name: string;
+  appVersion: string | null;
+  /** RFC 3339 UTC. */
+  createdAt: string;
+  lastSeenAt: string;
+  /** The Immich app is open on it right now. */
+  online: boolean;
+}
+
+export interface WifiLastUpload {
+  /** RFC 3339 UTC. */
+  at: string;
+  fileName: string;
+  deviceName: string;
+}
+
+/** Uploads of the current run; the counters restart after a quiet while. */
+export interface WifiReceiving {
+  active: number;
+  fileName: string | null;
+  receivedBytes: number;
+  expectedBytes: number;
+  stored: number;
+  duplicates: number;
+  failed: number;
+  /** Stored files are still being added to the library. */
+  indexing: boolean;
+}
+
+export interface WifiStatus extends WifiSettings {
+  running: boolean;
+  /** Where uploads go now; `null` while there is no library folder. */
+  destinationPath: string | null;
+  /** What to type into the phone app, `http://` included; the first is the one to show. */
+  addresses: string[];
+  ownerEmail: string | null;
+  devices: WifiDevice[];
+  lastUpload: WifiLastUpload | null;
+  receiving: WifiReceiving;
+  /** Why the server is not running although it is turned on. */
+  error: string | null;
+  /** Something to know while it runs (destination unplugged, disk nearly full). */
+  notice: string | null;
+}
+
 // ---- Encrypted Google Drive backup ----
 
 export interface BackupConfig {

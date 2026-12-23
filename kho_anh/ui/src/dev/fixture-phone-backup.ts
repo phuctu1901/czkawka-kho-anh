@@ -59,6 +59,7 @@ let importStatus: ImportStatus = {
   lastImportId: null,
 };
 let importHistory: ImportRecord[] = [
+  { id: 4, deviceName: 'iPhone15,2 (Immich)', startedAt: '2026-12-22T21:02:00+07:00', fileCount: 64, bytes: 0.5 * GB, undone: false },
   { id: 3, deviceName: 'iPhone của Minh', startedAt: '2026-12-10T20:14:00+07:00', fileCount: 212, bytes: 1.7 * GB, undone: false },
   { id: 2, deviceName: 'iPhone của Minh', startedAt: '2026-11-02T08:40:00+07:00', fileCount: 1950, bytes: 14.2 * GB, undone: false },
   { id: 1, deviceName: 'iPad của Lan', startedAt: '2026-10-21T19:05:00+07:00', fileCount: 37, bytes: 0.2 * GB, undone: true },

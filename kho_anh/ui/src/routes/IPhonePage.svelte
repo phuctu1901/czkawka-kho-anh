@@ -6,7 +6,6 @@
     mdiCheckCircleOutline,
     mdiDeleteOutline,
     mdiFolderOutline,
-    mdiHistory,
     mdiImageMultipleOutline,
     mdiLaptop,
     mdiRefresh,
@@ -18,6 +17,7 @@
   import Icon from '../lib/components/Icon.svelte';
   import Progress from '../lib/components/Progress.svelte';
   import { pickFolder } from '../lib/folderPicker';
+  import WifiSection from '../lib/phone/WifiSection.svelte';
   import { t } from '../lib/i18n';
   import { confirmDialog } from '../lib/stores/dialogs.svelte';
   import { jobs } from '../lib/stores/jobs.svelte';
@@ -104,7 +104,9 @@
   async function undo(rec: ImportRecord) {
     const ok = await confirmDialog({
       title: t.phone.undoTitle,
-      body: t.phone.undoBody(rec.fileCount, rec.deviceName, formatShortDateTime(rec.startedAt)),
+      body:
+        t.phone.undoBody(rec.fileCount, rec.deviceName, formatShortDateTime(rec.startedAt)) +
+        (rec.deviceName.includes('(Immich)') ? t.wifi.undoNote : ''),
       confirmLabel: t.trash.confirmButton,
       danger: true,
     });
@@ -128,6 +130,7 @@
   </div>
 
   <div class="card-stack">
+    <h2 class="section-head">{t.wifi.usbSection}</h2>
     {#if phone.loadError}
       <section class="card">
         <h2 class="card-title">{t.phone.loadError}</h2>
@@ -308,9 +311,12 @@
       </section>
     {/if}
 
+    <h2 class="section-head">{t.wifi.section}</h2>
+    <WifiSection />
+
     {#if !phone.loadError && phone.devices !== null}
+      <h2 class="section-head">{t.phone.history}</h2>
       <section class="card">
-        <h2 class="card-title"><Icon path={mdiHistory} size={20} />{t.phone.history}</h2>
         {#if phone.history.length === 0}
           <p class="muted">{t.phone.historyEmpty}</p>
         {:else}
@@ -338,6 +344,14 @@
 </div>
 
 <style>
+  .section-head {
+    margin: 12px 0 -4px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .section-head:first-child {
+    margin-top: 0;
+  }
   p {
     margin: 0 0 12px;
   }
@@ -527,7 +541,7 @@
   /* history */
   .history {
     list-style: none;
-    margin: 8px 0 0;
+    margin: 0;
     padding: 0;
     border: 1px solid var(--border);
     border-radius: 12px;
