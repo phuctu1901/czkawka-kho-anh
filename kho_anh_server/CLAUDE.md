@@ -18,6 +18,9 @@ library files. No Tauri dependency: the app uses `Server::start(Config) -> Handl
 - Try it: `cargo run -p kho_anh_server --example serve -- <data dir> <library dir> [port] [bind]` (see the
   example's header), then point the phone app or `immich login http://<host>:<port>/api <key>` at it.
 
+The app embeds it in `kho_anh/src/phone_wifi/` (settings, start/stop, indexing of stored uploads, the hooks that
+call `rename_path` / `forget_missing_files`); its tests drive the real server over loopback.
+
 Not yet run against a real iPhone. On the first run check, in this order: login with an `http://` address; the
 backup list marks items as backed up after the first sync; a Live Photo lands as `IMG_x.HEIC` + `IMG_x.MOV`; a
 second backup run sends nothing (watch `uploadStarted` events); background backup overnight; the app survives the

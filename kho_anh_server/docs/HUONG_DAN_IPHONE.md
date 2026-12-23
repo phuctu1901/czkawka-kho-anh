@@ -20,8 +20,9 @@ Máy chủ này chỉ **nhận ảnh**. Nó không phải Immich đầy đủ: b
 
 ## Kết nối
 
-1. Tìm địa chỉ IP của Mac: System Settings > Wi-Fi > Details, hoặc gõ `ipconfig getifaddr en0` trong Terminal.
-   Ví dụ `192.168.1.20`.
+1. Trong Kho Ảnh, mở trang **iPhone**, phần "Qua Wi-Fi bằng app Immich": bấm "Đặt tài khoản…" để đặt e-mail và
+   mật khẩu, rồi bật "Nhận ảnh qua Wi-Fi". Trang này hiện sẵn địa chỉ cần gõ (có nút Sao chép), ví dụ
+   `http://192.168.1.20:2283`; các địa chỉ khác của máy (tên `.local`, Tailscale) nằm ngay bên dưới.
 2. Mở Immich trên iPhone. Ở ô địa chỉ máy chủ, gõ đầy đủ:
 
    ```text
@@ -54,7 +55,10 @@ Máy chủ này chỉ **nhận ảnh**. Nó không phải Immich đầy đủ: b
   tệp có sẵn.
 - Live Photo gồm hai tệp nằm cạnh nhau, cùng tên: `IMG_0001.HEIC` và `IMG_0001.MOV`.
 - Ảnh đã có trong lần tải trước sẽ không tải lại và không tạo tệp thứ hai.
-- Mỗi đợt sao lưu được ghi như một lần nhập, có thể hoàn tác trong Kho Ảnh giống nhập qua cáp.
+- Ảnh đã có sẵn trong thư viện (ví dụ từng nhập qua cáp) được nhận ra theo nội dung và không chép thêm bản thứ hai.
+- Mỗi đợt sao lưu được ghi như một lần nhập trong "Các lần nhập trước" của trang iPhone, có thể gỡ giống nhập
+  qua cáp; điện thoại sẽ gửi lại các ảnh đó ở lần sao lưu sau.
+- Khi đang sắp xếp thư mục ảnh, máy Mac tạm từ chối nhận; app sẽ thử lại sau.
 
 ## Dùng ngoài mạng nhà: Tailscale
 
