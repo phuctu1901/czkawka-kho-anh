@@ -26,7 +26,7 @@ fn database_without_cleanup_tables_is_upgraded_in_place() {
     let version: usize = db
         .with(|conn| Ok(conn.pragma_query_value(None, "user_version", |row| row.get(0))?))
         .unwrap();
-    assert_eq!((version, schema::MIGRATIONS.len()), (4, 4));
+    assert_eq!(version, schema::MIGRATIONS.len());
     assert_eq!(db.roots().unwrap(), ["/lib"]);
     assert!(db.asset_detail(1).unwrap().summary.favorite);
     assert_eq!(db.list_albums().unwrap()[0].count, 1);

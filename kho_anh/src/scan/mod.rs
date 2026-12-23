@@ -3,12 +3,15 @@
 
 mod dates;
 pub mod metadata;
+mod reconcile;
+#[cfg(test)]
+mod reconcile_tests;
 mod store;
 #[cfg(test)]
 pub mod tests;
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -17,6 +20,8 @@ use std::{
 
 use czkawka_core::common::{consts::VIDEO_FILES_EXTENSIONS, image_extensions::IMAGE_EXTENSIONS};
 use rayon::prelude::*;
+pub use reconcile::{Changes, is_visible, match_moves, reconcile};
+pub use store::Existing;
 
 use crate::{
     db::Db,
@@ -154,14 +159,37 @@ fn walk_dir(root: &Path, dir: &Path, counter: &AtomicU64, progress: &Progress<'_
 /// Scans every root; a root that cannot be reached keeps its rows, marked offline.
 pub fn scan(db: &Db, roots: &[String], progress: &Progress<'_>) -> KhoResult<ScanSummary> {
     let mut summary = ScanSummary {
-        removed: store::prune_outside_roots(db, roots)?,
+        removed: prune_outside_roots(db, roots)?,
         ..ScanSummary::default()
     };
+    scan_each(db, roots, progress, &mut summary)?;
+    Ok(summary)
+}
+
+/// Drops rows of folders that are no longer library roots; returns how many.
+pub fn prune_outside_roots(db: &Db, roots: &[String]) -> KhoResult<usize> {
+    store::prune_outside_roots(db, roots)
+}
+
+/// Scans `roots`, leaving rows of other folders alone. Returns the roots that were walked to the end.
+pub fn scan_roots(db: &Db, roots: &[String], progress: &Progress<'_>) -> KhoResult<Vec<String>> {
+    let mut summary = ScanSummary::default();
+    let walked = scan_each(db, roots, progress, &mut summary)?;
+    log::info!("Scanned {roots:?}: {summary:?}");
+    Ok(walked)
+}
+
+fn scan_each(db: &Db, roots: &[String], progress: &Progress<'_>, summary: &mut ScanSummary) -> KhoResult<Vec<String>> {
+    let mut walked = Vec::new();
     for root in roots {
-        scan_root(db, root, progress, &mut summary)?;
+        let reachable = Path::new(root).is_dir();
+        scan_root(db, root, progress, summary)?;
+        if reachable && Path::new(root).is_dir() {
+            walked.push(root.clone());
+        }
     }
     store::pair_live_photos(db)?;
-    Ok(summary)
+    Ok(walked)
 }
 
 fn scan_root(db: &Db, root: &str, progress: &Progress<'_>, summary: &mut ScanSummary) -> KhoResult<()> {
@@ -179,38 +207,29 @@ fn scan_root(db: &Db, root: &str, progress: &Progress<'_>, summary: &mut ScanSum
         return Ok(());
     }
     let existing = store::root_index(db, root)?;
-    let seen: HashSet<&str> = found.iter().map(|f| f.path.as_str()).collect();
-    let mut vanished_offline = Vec::new();
-    let mut vanished_gone = Vec::new();
-    for (path, old) in &existing {
-        if seen.contains(path.as_str()) {
-            continue;
-        }
-        if unreadable.iter().any(|dir| Path::new(path).starts_with(dir)) {
-            vanished_offline.push(old.id);
-        } else {
-            vanished_gone.push(old.id);
-        }
-    }
-    store::set_offline(db, &vanished_offline, true)?;
-    store::delete(db, &vanished_gone)?;
-    summary.offline += vanished_offline.len();
-    summary.removed += vanished_gone.len();
-
-    let (unchanged, to_read): (Vec<&Found>, Vec<&Found>) = found.iter().partition(|file| {
-        existing
-            .get(&file.path)
-            .is_some_and(|old| old.size == file.size && old.mtime == file.mtime)
-    });
-    let back_online: Vec<i64> = unchanged
-        .iter()
-        .filter_map(|file| existing.get(&file.path).filter(|old| old.offline).map(|old| old.id))
-        .collect();
-    store::set_offline(db, &back_online, false)?;
-    summary.unchanged += unchanged.len();
-    read_and_store(db, root_path, &to_read, &existing, progress)?;
-    summary.added_or_changed += to_read.len();
+    let changes = reconcile::apply(
+        db,
+        root_path,
+        &reconcile::Disk { found, unreadable },
+        &existing,
+        progress,
+    )?;
+    summary.offline += changes.offline;
+    summary.removed += changes.removed.len();
+    summary.unchanged += changes.unchanged + changes.moves.len();
+    summary.added_or_changed += changes.stored.len();
     Ok(())
+}
+
+/// Marks every row of an unreachable root offline; returns how many changed.
+pub fn mark_root_offline(db: &Db, root: &str) -> KhoResult<usize> {
+    store::mark_root_offline(db, root)
+}
+
+/// Marks every row of a root that is reachable again online; a file deleted meanwhile is dropped by the
+/// comparison that follows.
+pub fn mark_root_online(db: &Db, root: &str) -> KhoResult<usize> {
+    store::mark_root_online(db, root)
 }
 
 /// Indexes exactly `paths` (files inside `root` that an import just placed) without walking the library, which

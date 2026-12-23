@@ -17,7 +17,7 @@ use crate::{
     library::Library,
     model::{
         Album, AssetDetail, AssetFilter, AssetSummary, EmptyTrashResult, IndexStatus, MapPoint, Memory, MlStatus,
-        Person, TimelineBucket,
+        Person, ScanSettings, TimelineBucket,
     },
     phone::{ImportStatus, UndoResult},
 };
@@ -43,7 +43,30 @@ pub async fn get_roots(library: Lib<'_>) -> CommandResult<Vec<String>> {
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn set_roots(library: Lib<'_>, roots: Vec<String>) -> CommandResult<()> {
-    blocking(&library, move |l| l.set_roots(&roots)).await
+    blocking(&library, move |l| {
+        l.set_roots(&roots)?;
+        l.watch.wake();
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn scan_settings(library: Lib<'_>) -> CommandResult<ScanSettings> {
+    blocking(&library, |l| {
+        Ok(ScanSettings {
+            full_scan_interval_days: l.db.full_scan_interval_days()?,
+        })
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn set_scan_settings(library: Lib<'_>, settings: ScanSettings) -> CommandResult<()> {
+    blocking(&library, move |l| {
+        l.db.set_full_scan_interval_days(settings.full_scan_interval_days)
+    })
+    .await
 }
 
 #[tauri::command(rename_all = "camelCase")]

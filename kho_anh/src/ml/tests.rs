@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use kho_anh_ml::{Backend, FaceAssignment};
 
-use super::{CLIP_MODEL, MlEngine, top_k};
+use super::{CLIP_MODEL, MlEngine, lock, top_k};
 use crate::{
     db::{FaceRecord, MlResult},
     library::Library,
@@ -174,6 +174,68 @@ fn top_k_keeps_best_scores_in_order() {
     assert_eq!(top_k(ranked.clone(), 2), vec![(2, 0.9), (4, 0.7)]);
     assert_eq!(top_k(ranked, 10).len(), 4);
     assert!(top_k(Vec::new(), 3).is_empty());
+}
+
+/// A models folder whose files have the right sizes and no content: "ready" as far as the app can tell, and
+/// an error as soon as anything tries to load one.
+fn hollow_models(test: &TestLibrary) -> PathBuf {
+    let dir = test.dir.path().join("hollow-models");
+    for file in kho_anh_ml::ModelStore::new(dir.clone()).missing_files() {
+        let path = dir.join(&file.model).join(&file.path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::File::create(&path).unwrap().set_len(file.size).unwrap();
+    }
+    dir
+}
+
+/// The image models take minutes to load on `CoreML`: a start of the app with nothing new must not touch them.
+#[test]
+fn models_are_loaded_only_when_there_is_something_to_analyse() {
+    let test = TestLibrary::new();
+    let (a, b) = two_pictures(&test);
+    let library = open_library(&test, &hollow_models(&test));
+    assert!(library.ml.models_ready());
+    let done = |asset_id| MlResult {
+        asset_id,
+        clip: Some(vec![1.0, 0.0]),
+        faces: Some(Vec::new()),
+    };
+    test.db.store_ml_results(CLIP_MODEL, &[done(a), done(b)]).unwrap();
+
+    library.run_ml().unwrap();
+    assert!(lock(&library.ml.clip).is_none() && lock(&library.ml.faces).is_none());
+    assert!(!library.ml.status(&test.db).unwrap().preparing);
+
+    // One picture without results: now the models are wanted, and the hollow files cannot be loaded.
+    test.copy_fixture("images/normal.jpg", "new.jpg");
+    test.scan();
+    assert!(library.run_ml().is_err());
+}
+
+/// How long the first smart search of a session takes with the real models: only the text model is loaded.
+#[test]
+#[cfg_attr(not(kho_anh_ml_models), ignore = "needs KHO_ANH_ML_MODELS")]
+#[expect(clippy::print_stderr, reason = "timings for the report")]
+fn the_first_search_loads_only_the_text_model() {
+    let test = TestLibrary::new();
+    let (a, _) = two_pictures(&test);
+    let library = open_library(&test, &models_dir());
+    let dim = 768;
+    let stored = MlResult {
+        asset_id: a,
+        clip: Some(unit(1, dim)),
+        faces: Some(Vec::new()),
+    };
+    test.db.store_ml_results(CLIP_MODEL, &[stored]).unwrap();
+    let started = std::time::Instant::now();
+    let found = library.search("bãi biển lúc hoàng hôn", 10).unwrap();
+    let first = started.elapsed();
+    let started = std::time::Instant::now();
+    library.search("con mèo", 10).unwrap();
+    eprintln!("first search {first:?}, next search {:?}", started.elapsed());
+    assert_eq!(found.len(), 1);
+    assert!(lock(&library.ml.clip).is_some(), "smart search ran");
+    assert!(first < std::time::Duration::from_secs(20), "{first:?}");
 }
 
 fn models_dir() -> PathBuf {

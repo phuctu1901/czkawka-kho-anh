@@ -18,13 +18,14 @@ pub mod protocol;
 pub mod scan;
 pub mod search;
 pub mod tiles;
+pub mod watch;
 
 use std::sync::Arc;
 
 // The fake Drive server compiled into the backup tests expects this helper at the crate root.
 #[cfg(test)]
 pub(crate) use backup::tests::md5_hex;
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 
 use crate::library::Library;
 
@@ -145,10 +146,14 @@ pub fn run() {
             }));
             start_phone(app.handle(), &library);
             start_backup_service(app.handle(), &library);
-            let has_roots = library.db.roots().is_ok_and(|roots| !roots.is_empty());
-            if has_roots {
-                app.state::<Arc<Library>>().start_index();
-            }
+            let change_handle = app.handle().clone();
+            library.watch.set_listener(Box::new(move |changed| {
+                if let Err(e) = change_handle.emit("library-changed", changed) {
+                    log::warn!("Cannot send library changes: {e}");
+                }
+            }));
+            // The watcher scans a root only when it cannot learn otherwise what changed since the last run.
+            library.start_watching();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -156,6 +161,8 @@ pub fn run() {
             commands::set_roots,
             commands::start_index,
             commands::index_status,
+            commands::scan_settings,
+            commands::set_scan_settings,
             commands::timeline_buckets,
             commands::bucket_assets,
             commands::asset_detail,
@@ -226,6 +233,7 @@ pub fn run() {
                 exit_library.ml.request_stop();
                 exit_library.backup.request_stop();
                 exit_library.cleanup.request_stop();
+                exit_library.stop_watching();
             }
         }),
         Err(e) => {

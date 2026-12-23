@@ -24,6 +24,7 @@ use crate::{
     priority::Priority,
     scan,
     tiles::TileProxy,
+    watch::{ScanDone, Watch},
 };
 
 const STATUS_INTERVAL: Duration = Duration::from_millis(200);
@@ -47,6 +48,7 @@ pub struct Library {
     pub phone: PhoneImport,
     pub backup: BackupService,
     pub cleanup: Cleanup,
+    pub watch: Watch,
     pub(crate) running: AtomicBool,
     progress: Mutex<Progress>,
     listener: Mutex<Option<StatusListener>>,
@@ -116,6 +118,7 @@ impl Library {
             phone: PhoneImport::default(),
             backup,
             cleanup: Cleanup::default(),
+            watch: Watch::default(),
             running: AtomicBool::new(false),
             progress: Mutex::new(Progress::default()),
             listener: Mutex::new(None),
@@ -134,6 +137,7 @@ impl Library {
             (progress.stage, progress.done, progress.total)
         };
         let roots = self.db.roots()?;
+        let watch = self.watch.status();
         Ok(IndexStatus {
             offline_roots: roots.iter().filter(|root| !Path::new(root).is_dir()).cloned().collect(),
             roots,
@@ -143,6 +147,10 @@ impl Library {
             total,
             asset_count: self.db.visible_asset_count()?,
             last_indexed_at: self.db.last_indexed_at()?,
+            watching: watch.watching,
+            pending_changes: watch.pending,
+            last_change_at: watch.last_change_at,
+            catch_up: watch.catch_up,
         })
     }
 
@@ -166,7 +174,7 @@ impl Library {
         }
     }
 
-    fn notify(&self) {
+    pub(crate) fn notify(&self) {
         let listener = self.listener.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(listener) = listener.as_ref() {
             match self.index_status() {
@@ -191,28 +199,42 @@ impl Library {
         self.db.set_roots(&cleaned)
     }
 
-    /// Starts scanning and thumbnail generation in the background; does nothing when already running or while
-    /// the organizer moves files (a scan would take a file in mid-move for a deleted and a new one).
+    /// Starts scanning every root and thumbnail generation in the background; does nothing when already running
+    /// or while the organizer moves files (a scan would take a file in mid-move for a deleted and a new one).
     pub fn start_index(self: &Arc<Self>) {
+        self.start_scan(None);
+    }
+
+    /// Like `start_index`, for `only` these roots when given (the watcher catching up with one drive). Returns
+    /// false when the scan could not start now.
+    pub(crate) fn start_scan(self: &Arc<Self>, only: Option<Vec<String>>) -> bool {
         if self.running.swap(true, Ordering::AcqRel) {
-            return;
+            return false;
         }
         if self.cleanup.organizing() {
             self.running.store(false, Ordering::Release);
             log::info!("Scan not started: the library is being organized");
-            return;
+            return false;
         }
         let library = Arc::clone(self);
         let spawned = std::thread::Builder::new()
             .name("kho-index".to_string())
             .spawn(move || {
                 let activity = crate::activity::Activity::begin("Indexing the photo library");
-                let indexed = library.run_index();
+                let event_id = Watch::event_id_now();
+                let indexed = library.run_scan(only.as_deref());
                 drop(activity);
+                // Told before the slot is free, so the watcher never asks for the scan that just ended.
+                if let Ok(walked) = &indexed {
+                    library.watch.scan_finished(ScanDone {
+                        walked: walked.clone(),
+                        event_id,
+                    });
+                }
                 library.running.store(false, Ordering::Release);
                 library.report(IndexStage::Idle, 0, 0);
                 match indexed {
-                    Ok(()) => {
+                    Ok(_) => {
                         // New pictures get their AI analysis once the models are there; the first download is
                         // the user's choice (`start_ml`).
                         if library.ml.models_ready() {
@@ -226,12 +248,21 @@ impl Library {
         if let Err(e) = spawned {
             log::error!("Cannot start indexing thread: {e}");
             self.running.store(false, Ordering::Release);
+            return false;
         }
+        true
     }
 
     /// The whole indexing job on the calling thread.
     pub fn run_index(&self) -> KhoResult<()> {
-        let roots = self.db.roots()?;
+        self.run_scan(None).map(drop)
+    }
+
+    /// Scans `only` these roots, or every root and drops rows of folders that are no longer roots. Returns the
+    /// roots that were walked to the end.
+    fn run_scan(&self, only: Option<&[String]>) -> KhoResult<Vec<String>> {
+        let all_roots = self.db.roots()?;
+        let roots = only.unwrap_or(&all_roots);
         let started = Instant::now();
         // The first index uses every core (folder reads on a slow drive overlap well); a rescan of a library the
         // user is already browsing stays narrow, low priority and pauses for interactive requests.
@@ -242,19 +273,26 @@ impl Library {
         } else {
             build_pool("scan", cores, false)?
         };
-        let summary = pool.install(|| {
-            scan::scan(&self.db, &roots, &|stage, done, total| {
-                if rescan {
-                    self.priority.yield_to_interactive();
-                }
-                self.report(stage, done, total);
-            })
+        let progress = |stage, done, total| {
+            if rescan {
+                self.priority.yield_to_interactive();
+            }
+            self.report(stage, done, total);
+        };
+        let walked = pool.install(|| {
+            if only.is_none() {
+                scan::prune_outside_roots(&self.db, roots)?;
+            }
+            scan::scan_roots(&self.db, roots, &progress)
         })?;
         drop(pool);
         self.ml.forget_embeddings();
+        let now = chrono::Local::now();
+        self.db.note_full_scan(&walked, now.timestamp())?;
         self.db.set_last_indexed_at(&crate::db::now_local())?;
-        log::info!("Scan finished in {:?}: {summary:?}", started.elapsed());
-        self.pregenerate_thumbs()
+        log::info!("Scan of {roots:?} finished in {:?}", started.elapsed());
+        self.pregenerate_thumbs()?;
+        Ok(walked)
     }
 
     pub(crate) fn pregenerate_thumbs(&self) -> KhoResult<()> {

@@ -58,6 +58,16 @@ pub fn mark_root_offline(db: &Db, root: &str) -> KhoResult<usize> {
     })
 }
 
+pub fn mark_root_online(db: &Db, root: &str) -> KhoResult<usize> {
+    let (from, to) = root_range(root);
+    db.with(|conn| {
+        Ok(conn.execute(
+            "UPDATE assets SET offline = 0 WHERE path >= ?1 AND path < ?2 AND offline = 1",
+            params![from, to],
+        )?)
+    })
+}
+
 pub fn root_index(db: &Db, root: &str) -> KhoResult<HashMap<String, Existing>> {
     let (from, to) = root_range(root);
     db.with(|conn| {

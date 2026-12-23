@@ -141,6 +141,17 @@ CREATE TABLE cleanup_broken (
     matched_by TEXT
 );
 ",
+    // Where the folder watcher stopped for each library root: the volume's FSEvents history id and the last
+    // event applied to the index (to replay what changed while the app was closed), and when the root was last
+    // compared with the index in full (unix seconds).
+    "
+CREATE TABLE watch_roots (
+    root TEXT PRIMARY KEY,
+    volume_uuid TEXT,
+    event_id INTEGER,
+    full_scan_at INTEGER
+) WITHOUT ROWID;
+",
 ];
 
 pub fn migrate(conn: &mut Connection) -> KhoResult<()> {

@@ -25,10 +25,8 @@ use std::{
 
 use kho_anh_iphone::{ImportPlan, ImportStage, Importer, PhoneDevice, PhoneSource};
 
-use self::messages::phone_error;
 pub use self::messages::{ImportStatus, UndoResult};
-
-use self::index::DbLibraryIndex;
+use self::{index::DbLibraryIndex, messages::phone_error};
 use crate::{
     error::{KhoError, KhoResult},
     library::Library,

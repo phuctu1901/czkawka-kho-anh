@@ -190,6 +190,42 @@ pub struct IndexStatus {
     pub total: u64,
     pub asset_count: i64,
     pub last_indexed_at: Option<String>,
+    /// Roots whose changes are being followed live.
+    pub watching: Vec<String>,
+    /// Reported paths that are not in the index yet.
+    pub pending_changes: u64,
+    /// When the watcher last changed the index.
+    pub last_change_at: Option<String>,
+    pub catch_up: CatchUp,
+}
+
+/// How the watcher is learning what changed while it was not watching.
+#[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum CatchUp {
+    #[default]
+    None,
+    /// Replaying the system's record of changes.
+    Replay,
+    /// Comparing a whole root with the index.
+    FullScan,
+}
+
+/// Asset ids the watcher touched, sent as `library-changed` at most once a second.
+#[derive(Serialize, Clone, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryChanged {
+    pub added: Vec<i64>,
+    pub changed: Vec<i64>,
+    pub removed: Vec<i64>,
+}
+
+/// Settings of the library scan.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanSettings {
+    /// Days between two full comparisons of the library with the index (1 to 90).
+    pub full_scan_interval_days: u32,
 }
 
 #[derive(Serialize, Clone, PartialEq, Eq, Debug, Default)]
