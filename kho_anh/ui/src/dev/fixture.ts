@@ -6,6 +6,10 @@
 //   drive=offline      the library drive is unplugged (every asset offline)
 //   index=running      a library scan in progress | index=empty  first scan of an empty library
 //   ai=running         AI analysis in progress
+//   watch=off | pending | replay | fullscan | live   folder watcher: not watching, changes waiting to settle,
+//                      catching up from the system history, a full comparison as a job, or new photos arriving
+//                      every few seconds (`library-changed`); the default is quietly watching
+//   roots=two          a second library folder whose drive is unplugged | roots=error  saving the folders fails
 //   fail=albums,people,search,timeline   those commands reject, to exercise error states
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC } from '@tauri-apps/api/mocks';
@@ -28,6 +32,11 @@ import { fixtureDims, fixtureIsVideo, rand } from './fixture-shared';
 const shell = new URLSearchParams(location.search);
 const driveOffline = shell.get('drive') === 'offline';
 const indexScenario = shell.get('index');
+const watchScenario = shell.get('watch') ?? 'on';
+const rootsScenario = shell.get('roots');
+const ROOT = '/Users/demo/Pictures';
+const OFFLINE_ROOT = '/Volumes/SSD gia đình/Ảnh';
+let fullScanIntervalDays = 7;
 const failing = new Set((shell.get('fail') ?? '').split(',').filter(Boolean));
 const TARGET = indexScenario === 'empty' ? 0 : 24000;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -188,23 +197,54 @@ function detail(id: number): AssetDetail {
 }
 
 function indexStatus(): IndexStatus {
-  const running = indexScenario === 'running' || indexScenario === 'empty';
+  const catchingUp = watchScenario === 'fullscan' || watchScenario === 'replay';
+  const running = indexScenario === 'running' || indexScenario === 'empty' || catchingUp;
+  const counted = indexScenario === 'running' || catchingUp;
   return {
-    roots: ['/Users/demo/Pictures'],
-    offlineRoots: driveOffline ? ['/Users/demo/Pictures'] : [],
+    roots: rootsScenario === 'two' ? [ROOT, OFFLINE_ROOT] : [ROOT],
+    offlineRoots: driveOffline ? [ROOT] : rootsScenario === 'two' ? [OFFLINE_ROOT] : [],
     running,
-    stage: indexScenario === 'empty' ? 'scanning' : running ? 'thumbnails' : 'idle',
-    done: indexScenario === 'running' ? scan.done : 0,
-    total: indexScenario === 'running' ? scan.total : 0,
+    stage: indexScenario === 'empty' ? 'scanning' : watchScenario === 'replay' ? 'reading' : running ? 'thumbnails' : 'idle',
+    done: counted ? scan.done : 0,
+    total: counted ? scan.total : 0,
     assetCount: rows.length,
     lastIndexedAt: indexScenario === 'empty' ? null : '2026-12-17T09:30:00+07:00',
+    watching: driveOffline || watchScenario === 'off' ? [] : [ROOT],
+    pendingChanges: watchScenario === 'pending' ? 3 : 0,
+    lastChangeAt: watchScenario === 'off' ? null : '2026-12-23T07:12:40',
+    catchUp: watchScenario === 'fullscan' ? 'fullScan' : watchScenario === 'replay' ? 'replay' : 'none',
   };
 }
-if (indexScenario === 'running') {
+if (indexScenario === 'running' || watchScenario === 'fullscan' || watchScenario === 'replay') {
+  if (watchScenario === 'replay') Object.assign(scan, { done: 12, total: 48 });
   setInterval(() => {
-    scan.done = Math.min(scan.total, scan.done + 16);
+    scan.done = Math.min(scan.total, scan.done + (watchScenario === 'replay' ? 1 : 16));
     void emit('index-status', indexStatus());
   }, 1000);
+}
+// Photos copied into the library folder while the app is open: two new ones every few seconds, and now
+// and then one of them is deleted again.
+if (watchScenario === 'live') {
+  let nextId = 2_000_000;
+  const live: number[] = [];
+  setInterval(() => {
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const added = [nextId++, nextId++];
+    for (const id of added) {
+      const row = makeRow(id, stamp);
+      rows.unshift(row);
+      byId.set(id, row);
+    }
+    live.push(...added);
+    const removed = live.length > 6 ? live.splice(0, 1) : [];
+    for (const id of removed) {
+      rows.splice(rows.findIndex((r) => r.id === id), 1);
+      byId.delete(id);
+    }
+    void emit('library-changed', { added, changed: [], removed });
+    void emit('index-status', indexStatus());
+  }, 4000);
 }
 
 function failIf(name: string) {
@@ -214,10 +254,20 @@ function failIf(name: string) {
 type Args = Record<string, unknown>;
 
 const handlers: Record<string, (a: Args) => unknown> = {
-  get_roots: () => (new URLSearchParams(location.search).has('welcome') ? [] : ['/Users/demo/Pictures']),
-  set_roots: () => null,
+  get_roots: () => (new URLSearchParams(location.search).has('welcome') ? [] : indexStatus().roots),
+  set_roots: ({ roots }) => {
+    const list = roots as string[];
+    if (rootsScenario === 'error') {
+      throw `Hai thư mục thư viện trùng hoặc nằm trong nhau: ${list[0] ?? ROOT} và ${list[1] ?? `${ROOT}/2024`}`;
+    }
+    return null;
+  },
   start_index: () => null,
   index_status: () => indexStatus(),
+  scan_settings: () => ({ fullScanIntervalDays }),
+  set_scan_settings: ({ settings }) => {
+    fullScanIntervalDays = (settings as { fullScanIntervalDays: number }).fullScanIntervalDays;
+  },
   timeline_buckets: ({ filter }) => {
     failIf('timeline');
     const counts = new Map<string, number>();

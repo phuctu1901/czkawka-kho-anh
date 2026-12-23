@@ -9,6 +9,8 @@ export type AssetChange =
   | { type: 'album-removed'; albumId: number; ids: number[] }
   | { type: 'albums' }
   | { type: 'people' }
+  /** Files changed on disk (new content, new path or date); views showing them fetch them again. */
+  | { type: 'updated'; ids: number[] }
   | { type: 'reload' };
 
 type Listener = (c: AssetChange) => void;

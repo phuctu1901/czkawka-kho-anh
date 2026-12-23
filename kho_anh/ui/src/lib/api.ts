@@ -19,6 +19,7 @@ import type {
   ImportRecord,
   ImportStatus,
   IndexStatus,
+  LibraryChanged,
   MapPoint,
   MediaKind,
   Memory,
@@ -32,6 +33,7 @@ import type {
   Person,
   PhoneDevice,
   RestoreStatus,
+  ScanSettings,
   ScanTool,
   Similarity,
   SimilarGroupsPage,
@@ -44,6 +46,8 @@ export const api = {
   setRoots: (roots: string[]) => invoke<void>('set_roots', { roots }),
   startIndex: () => invoke<void>('start_index'),
   indexStatus: () => invoke<IndexStatus>('index_status'),
+  scanSettings: () => invoke<ScanSettings>('scan_settings'),
+  setScanSettings: (settings: ScanSettings) => invoke<void>('set_scan_settings', { settings }),
 
   timelineBuckets: (filter: AssetFilter) => invoke<TimelineBucket[]>('timeline_buckets', { filter }),
   bucketAssets: (key: string, filter: AssetFilter) =>
@@ -146,6 +150,9 @@ export const api = {
 export const events = {
   onIndexStatus: (cb: (s: IndexStatus) => void): Promise<UnlistenFn> =>
     listen<IndexStatus>('index-status', (e) => cb(e.payload)),
+  /** What the folder watcher changed in the index, at most once a second. */
+  onLibraryChanged: (cb: (c: LibraryChanged) => void): Promise<UnlistenFn> =>
+    listen<LibraryChanged>('library-changed', (e) => cb(e.payload)),
   onMlStatus: (cb: (s: MlStatus) => void): Promise<UnlistenFn> =>
     listen<MlStatus>('ml-status', (e) => cb(e.payload)),
   onPhoneDevices: (cb: (d: PhoneDevice[]) => void): Promise<UnlistenFn> =>

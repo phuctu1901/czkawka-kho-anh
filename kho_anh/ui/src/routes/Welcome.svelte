@@ -1,23 +1,24 @@
 <script lang="ts">
-  import { mdiCheck, mdiFolderOpenOutline, mdiImageFilterHdr } from '@mdi/js';
+  import { mdiAlertOutline, mdiCheck, mdiFolderOpenOutline, mdiImageFilterHdr } from '@mdi/js';
   import { errorMessage } from '../lib/api';
   import Icon from '../lib/components/Icon.svelte';
   import { pickFolder } from '../lib/folderPicker';
   import { t } from '../lib/i18n';
   import { library } from '../lib/stores/library.svelte';
-  import { toasts } from '../lib/stores/toasts.svelte';
 
   let pasted = $state('');
   let busy = $state(false);
+  let error = $state<string | null>(null);
 
   async function start(path: string | null) {
     const p = path?.trim();
     if (!p) return;
     busy = true;
+    error = null;
     try {
       await library.setRoots([p]);
     } catch (e) {
-      toasts.error(errorMessage(e));
+      error = errorMessage(e);
     } finally {
       busy = false;
     }
@@ -48,6 +49,12 @@
       <input class="input" placeholder={t.settings.pathPlaceholder} aria-label={t.settings.pastePath} bind:value={pasted} />
       <button class="btn" type="submit" disabled={busy || !pasted.trim()}>{t.welcome.start}</button>
     </form>
+    {#if error}
+      <div class="notice danger" role="alert">
+        <Icon path={mdiAlertOutline} size={18} />
+        <div class="selectable"><strong>{t.settings.rootsError}</strong><br />{error}</div>
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -121,6 +128,10 @@
     display: flex;
     gap: 8px;
     width: 100%;
+  }
+  .notice {
+    width: 100%;
+    text-align: left;
   }
   .paste .input {
     flex: 1;

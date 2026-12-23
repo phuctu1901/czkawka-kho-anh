@@ -62,6 +62,8 @@ export const vi = {
     heading: 'Việc đang chạy',
     title: {
       index: 'Quét thư viện',
+      replay: 'Cập nhật thay đổi trong thư mục',
+      fullScan: 'So lại toàn bộ thư mục',
       ai: 'Phân tích AI',
       import: 'Nhập từ iPhone',
       backup: 'Sao lưu',
@@ -76,6 +78,10 @@ export const vi = {
     photos: (done: number, total: number) =>
       `${done.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} ảnh`,
     open: (title: string) => `Mở trang "${title}"`,
+    watching: 'Đang theo dõi thư mục',
+    watchingHint:
+      'Kho Ảnh tự nhận ra ảnh mới, ảnh bị xoá hay đổi chỗ trong thư mục thư viện và cập nhật ngay, không cần quét lại.',
+    pending: (n: number) => `${n.toLocaleString('vi-VN')} thay đổi đang chờ ghi xong`,
     etaUnderMinute: 'còn dưới 1 phút',
     etaMinutes: (n: number) => `còn khoảng ${n} phút`,
     etaHours: (h: number, m: number) => (m > 0 && m < 60 ? `còn khoảng ${h} giờ ${m} phút` : `còn khoảng ${m >= 60 ? h + 1 : h} giờ`),
@@ -780,6 +786,23 @@ export const vi = {
     remove: 'Gỡ khỏi thư viện',
     noRoots: 'Chưa có thư mục nào',
     rootOffline: 'Chưa cắm ổ',
+    rootWatched: 'Đang theo dõi',
+    rootWatchedHint: 'Thay đổi trong thư mục này được cập nhật ngay vào thư viện.',
+    rootNotWatched: 'Chưa theo dõi',
+    rootNotWatchedHint: 'Kho Ảnh chưa theo dõi được thư mục này. Bấm "Quét thư viện" để cập nhật thay đổi.',
+    rootsError: 'Chưa lưu được danh sách thư mục',
+    lastChange: (d: string) => `Thay đổi gần nhất trong thư mục: ${d}`,
+    catchUp: {
+      replay: 'Đang cập nhật những thay đổi từ lần mở trước.',
+      fullScan:
+        'Đang so lại toàn bộ thư mục với thư viện vì không biết chắc điều gì đã thay đổi khi ổ đĩa vắng mặt. Việc này chạy nền.',
+    },
+    fullScan: 'So lại toàn bộ định kỳ',
+    fullScanHint:
+      'Phòng khi có thay đổi bị bỏ sót, Kho Ảnh so lại toàn bộ thư mục với thư viện sau mỗi khoảng thời gian này (1 đến 90 ngày).',
+    fullScanUnit: 'ngày',
+    fullScanSaved: 'Đã lưu',
+    fullScanError: 'Chưa đọc được cài đặt quét',
     rootNew: 'Mới, chưa lưu',
     discard: 'Bỏ thay đổi',
     scanAfterSave: 'Lưu danh sách thư mục trước khi quét',

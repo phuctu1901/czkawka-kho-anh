@@ -44,6 +44,16 @@ export interface Bucket {
   failed: boolean;
 }
 
+/** A place in the timeline to hold still while content around it changes. */
+interface Anchor {
+  /** Month at the top edge of the viewport and where it started. */
+  key: string;
+  top: number;
+  /** A photo of that month in view and where it was; `null` when the month's start is in view. */
+  id: number | null;
+  y: number;
+}
+
 export function rowHeightFor(width: number): number {
   if (width < 500) return 110;
   if (width < 900) return 170;
@@ -73,16 +83,26 @@ export class TimelineModel {
     this.filter = filter;
   }
 
+  /**
+   * Reads the month list. Called again whenever the library changed: months already on screen stay as
+   * they are until their fresh content has arrived, and the scroll position stays on the same photos.
+   */
   async load() {
     const gen = ++this.gen;
     try {
       const list = await api.timelineBuckets(this.filter);
       if (gen !== this.gen) return;
+      const anchor = this.anchor();
       const old = new Map(this.buckets.map((b) => [b.key, b]));
+      const stale: Bucket[] = [];
       this.buckets = list.map((tb) => {
         const prev = old.get(tb.key);
-        // Keep an already-loaded bucket whose size didn't change (cheap live refresh while indexing).
-        if (prev && prev.count === tb.count && prev.assets) return prev;
+        if (prev?.assets) {
+          // A request of the previous generation will be dropped; this one replaces it.
+          prev.loading = null;
+          if (prev.count !== tb.count) stale.push(prev);
+          return prev;
+        }
         const [y, m] = tb.key === 'undated' ? [null, null] : tb.key.split('-').map(Number);
         return {
           key: tb.key,
@@ -101,11 +121,65 @@ export class TimelineModel {
       this.status = 'ready';
       this.error = null;
       this.relayoutAll();
+      this.keepInView(anchor);
       this.updateViewport(this.viewTop, this.viewHeight);
+      for (const b of stale) void this.refetch(b);
     } catch (e) {
       if (gen !== this.gen) return;
       this.status = 'error';
       this.error = errorMessage(e);
+    }
+  }
+
+  /**
+   * What the top of the viewport shows now: the month there, and its first photo at or below the top
+   * edge when that month starts above it. `skip` are photos about to disappear.
+   */
+  private anchor(skip?: Set<number>): Anchor | null {
+    if (this.status !== 'ready' || this.buckets.length === 0) return null;
+    const b = this.buckets[this.bucketIndexAt(this.viewTop)];
+    const anchor: Anchor = { key: b.key, top: b.top, id: null, y: 0 };
+    if (!b.days || b.top >= this.viewTop) return anchor;
+    for (const d of b.days) {
+      for (let i = 0; i < d.boxes.length; i++) {
+        const y = b.top + d.top + DAY_HEADER + d.boxes[i].top;
+        if (y >= this.viewTop && !skip?.has(d.assets[i].id)) return { ...anchor, id: d.assets[i].id, y };
+      }
+    }
+    return anchor;
+  }
+
+  /** After content changed: scrolls by whatever the anchor moved, so the same photos stay in view. */
+  private keepInView(anchor: Anchor | null) {
+    if (!anchor || !this.onShift) return;
+    const y = anchor.id == null ? null : this.assetY(anchor.id);
+    const top = this.buckets.find((b) => b.key === anchor.key)?.top;
+    const delta = y != null ? y - anchor.y : top != null ? top - anchor.top : 0;
+    if (!delta) return;
+    this.viewTop += delta;
+    this.onShift(delta);
+  }
+
+  /** Fetches a month that is on screen again and swaps its content in place. */
+  private async refetch(b: Bucket) {
+    const gen = this.gen;
+    try {
+      const assets = await api.bucketAssets(b.key, this.filter);
+      // Unloaded meanwhile, or a newer refresh took over.
+      if (gen !== this.gen || !b.assets || !this.buckets.includes(b)) return;
+      const anchor = this.anchor();
+      b.assets = assets;
+      b.count = assets.length;
+      const { days, height } = this.layoutDays(b);
+      b.days = days;
+      b.height = height;
+      if (assets.length === 0) this.buckets = this.buckets.filter((x) => x !== b);
+      this.recomputeTops();
+      this.keepInView(anchor);
+      this.rev++;
+      this.scheduleUpdate();
+    } catch {
+      // The month keeps what it shows; the next change tries again.
     }
   }
 
@@ -390,10 +464,19 @@ export class TimelineModel {
       case 'album-removed':
         if (f.albumId === c.albumId) this.removeIds(c.ids);
         break;
+      case 'updated':
+        this.refreshAssets(c.ids);
+        break;
       case 'reload':
         void this.load();
         break;
     }
+  }
+
+  /** Months on screen that show one of `ids` are fetched again (a changed file may have a new date or size). */
+  private refreshAssets(ids: number[]) {
+    const set = new Set(ids);
+    for (const b of this.buckets) if (b.assets?.some((a) => set.has(a.id))) void this.refetch(b);
   }
 
   private patch(ids: number[], patch: Partial<AssetSummary>) {
@@ -421,6 +504,7 @@ export class TimelineModel {
 
   private removeIds(ids: number[]) {
     const set = new Set(ids);
+    const anchor = this.anchor(set);
     let touched = false;
     for (const b of this.buckets) {
       if (!b.assets) continue;
@@ -441,6 +525,7 @@ export class TimelineModel {
     }
     this.buckets = this.buckets.filter((b) => b.count > 0 || !b.assets);
     this.recomputeTops();
+    this.keepInView(anchor);
     this.rev++;
     this.updateViewport(this.viewTop, this.viewHeight);
   }

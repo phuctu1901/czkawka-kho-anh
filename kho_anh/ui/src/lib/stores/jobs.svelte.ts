@@ -54,7 +54,8 @@ class Jobs {
     if (index?.running && !(aiBusy && (index.stage === 'faces' || index.stage === 'clip'))) {
       out.push({
         id: 'index',
-        title: t.jobs.title.index,
+        // The watcher's own catching up is named for what it is, not as a scan the user started.
+        title: index.catchUp === 'none' ? t.jobs.title.index : t.jobs.title[index.catchUp],
         stage: t.settings.stage[index.stage],
         fraction: ratio(index.done, index.total),
         detail: index.total > 0 ? t.jobs.files(index.done, index.total) : '',

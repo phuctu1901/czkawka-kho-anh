@@ -13,6 +13,7 @@
     mdiCompassOutline,
     mdiContentCopy,
     mdiContentDuplicate,
+    mdiEyeOutline,
     mdiFolderMove,
     mdiFolderMoveOutline,
     mdiHarddiskRemove,
@@ -83,6 +84,8 @@
 
   const status = $derived(library.status);
   const offline = $derived(status?.offlineRoots ?? []);
+  const watching = $derived((status?.watching.length ?? 0) > 0);
+  const pending = $derived(status?.pendingChanges ?? 0);
 </script>
 
 <nav class="sidebar" aria-label={t.nav.label}>
@@ -130,7 +133,16 @@
         <span class="visually-hidden">{t.jobs.open(job.title)}</span>
       </a>
     {:else}
-      {#if status && !offline.length}
+      {#if status && watching}
+        <!-- Quiet on purpose: following the folders is the normal state, not a job. -->
+        <a class="idle watch" href={href('/settings')} title={t.jobs.watchingHint}>
+          <Icon path={mdiEyeOutline} size={16} />
+          <span>
+            <span class="sub">{t.jobs.watching}</span>
+            <span class="sub">{pending > 0 ? t.jobs.pending(pending) : t.settings.assets(status.assetCount)}</span>
+          </span>
+        </a>
+      {:else if status && !offline.length}
         <a class="idle" href={href('/settings')}>{t.settings.assets(status.assetCount)}</a>
       {/if}
     {/each}
@@ -242,6 +254,18 @@
   .idle {
     font-size: 12px;
     color: var(--fg-muted);
+  }
+  .watch {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .watch > span {
+    min-width: 0;
+  }
+  .watch :global(svg) {
+    flex: none;
+    margin-top: 1px;
   }
   .job {
     display: flex;

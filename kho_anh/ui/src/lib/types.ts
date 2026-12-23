@@ -98,7 +98,30 @@ export interface IndexStatus {
   done: number;
   total: number;
   assetCount: number;
+  /** End of the last full scan. */
   lastIndexedAt: string | null;
+  /** Roots whose changes are followed live. */
+  watching: string[];
+  /** Reported paths that are not in the index yet. */
+  pendingChanges: number;
+  /** Last time the folder watcher changed the index, local `YYYY-MM-DDTHH:MM:SS`. */
+  lastChangeAt: string | null;
+  catchUp: CatchUp;
+}
+
+/** How the watcher learns what changed while it was not watching: system history or a full comparison. */
+export type CatchUp = 'none' | 'replay' | 'fullScan';
+
+/** Payload of `library-changed`: asset ids the folder watcher added, changed or removed. */
+export interface LibraryChanged {
+  added: number[];
+  changed: number[];
+  removed: number[];
+}
+
+export interface ScanSettings {
+  /** Days between two full comparisons of the library with the index, 1 to 90. */
+  fullScanIntervalDays: number;
 }
 
 export interface MlStatus {

@@ -88,8 +88,10 @@ Constraints:
   import is undone; "ngoại tuyến" means the file's drive is not connected; "Quét" is the library
   scan or a cleanup scan; "Sắp xếp" is the only action that moves files.
 
-Not built yet, backend work in progress **(owner)**: un-ignoring a skipped cleanup group
-(`cleanup_unignore_group`, `cleanup_ignored_groups`) and restoring a database snapshot.
+Also built **(code)**: the library folders are followed live (new, changed and removed files show
+up without a rescan, the sidebar footer says so quietly), skipped cleanup groups can be listed and
+brought back, and the backup page shows what is on Drive and downloads the database snapshot as a
+file with the steps to take it into use.
 
 ## Brand Commitments
 
