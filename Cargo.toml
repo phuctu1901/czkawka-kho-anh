@@ -9,6 +9,7 @@ members = [
     "kho_anh_ml",
     "kho_anh_backup",
     "kho_anh_iphone",
+    "kho_anh_server",
 ]
 exclude = [
     "misc/test_read_perf",
