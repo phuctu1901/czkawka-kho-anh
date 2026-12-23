@@ -196,6 +196,25 @@ impl Library {
                 "Đường dẫn phải là đường dẫn đầy đủ: {relative}"
             )));
         }
+        // The same files under two roots would be indexed twice and offered as duplicates of each other;
+        // deleting the "extra copy" would delete the only one.
+        let real: Vec<std::path::PathBuf> = cleaned
+            .iter()
+            .map(|root| std::fs::canonicalize(root).unwrap_or_else(|_| root.into()))
+            .collect();
+        for (index, first) in real.iter().enumerate() {
+            if let Some(other) = real
+                .iter()
+                .skip(index + 1)
+                .position(|second| first.starts_with(second) || second.starts_with(first))
+            {
+                return Err(KhoError::Message(format!(
+                    "Hai thư mục thư viện trùng hoặc nằm trong nhau: {} và {}",
+                    cleaned.get(index).map_or("", String::as_str),
+                    cleaned.get(index + 1 + other).map_or("", String::as_str)
+                )));
+            }
+        }
         self.db.set_roots(&cleaned)
     }
 
@@ -401,10 +420,13 @@ impl Library {
         let mut moved_ids = Vec::with_capacity(files.len());
         for (id, path) in files {
             let file_path = Path::new(&path);
+            let name = file_path
+                .file_name()
+                .map_or(path.as_str().into(), |name| name.to_string_lossy());
             if !file_path.exists() {
                 result
                     .errors
-                    .push(format!("{path}: không tìm thấy tệp (ổ đĩa chưa được cắm?)"));
+                    .push(format!("{name}: không tìm thấy tệp (ổ đĩa chưa được cắm?)"));
                 continue;
             }
             match context.delete(file_path) {
@@ -412,7 +434,10 @@ impl Library {
                     moved_ids.push(id);
                     result.moved += 1;
                 }
-                Err(e) => result.errors.push(format!("{path}: {e}")),
+                Err(e) => {
+                    log::warn!("Cannot move {path} to the Trash: {e}");
+                    result.errors.push(format!("{name}: không chuyển được vào Thùng rác"));
+                }
             }
         }
         for chunk in moved_ids.chunks(500) {

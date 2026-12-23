@@ -87,6 +87,16 @@ pub fn organize_files_with(
             report.stopped = true;
             break;
         }
+        // The journal folder was made above, so a missing output folder means the drive was unplugged. Going
+        // on would fail every remaining file, or worse, make the folders again somewhere else.
+        if !output_folder.is_dir() {
+            report.errors.push(format!(
+                "Output folder \"{}\" is no longer reachable, stopped",
+                output_folder.to_string_lossy()
+            ));
+            report.stopped = true;
+            break;
+        }
         match transfer_file(&transfer.source, &transfer.target, mode) {
             Ok(()) => {
                 report.done += 1;
@@ -136,9 +146,22 @@ pub fn undo_journal_with(journal_path: &Path, on_reverted: &mut dyn FnMut(&Trans
 
     let output_folder = journal_path.parent().and_then(Path::parent);
     for line in lines.iter().rev() {
-        let result = match line.mode {
-            TransferMode::Move => transfer_file(&line.target, &line.source, TransferMode::Move),
-            TransferMode::Copy => remove_copy(&line.source, &line.target),
+        // A journal is a file on the drive anyone could have edited: it may only move files of its own folder.
+        if output_folder.is_some_and(|folder| !is_inside(&line.target, folder)) {
+            report.errors.push(describe(
+                &line.source,
+                &line.target,
+                "target is outside the organized folder",
+            ));
+            continue;
+        }
+        let result = if already_reverted(line) {
+            Ok(())
+        } else {
+            match line.mode {
+                TransferMode::Move => transfer_file(&line.target, &line.source, TransferMode::Move),
+                TransferMode::Copy => remove_copy(&line.source, &line.target),
+            }
         };
         match result {
             Ok(()) => {
@@ -164,6 +187,32 @@ pub fn undo_journal_with(journal_path: &Path, on_reverted: &mut dyn FnMut(&Trans
     }
     report.journal = Some(journal_path.to_path_buf());
     report
+}
+
+/// True when an earlier undo that did not reach its end (a crash, a pulled drive) already reverted this entry:
+/// the organized file is gone and, for a move, the original is back. Undoing again must not report it forever.
+fn already_reverted(line: &JournalLine) -> bool {
+    line.target.symlink_metadata().is_err() && (line.mode == TransferMode::Copy || line.source.is_file())
+}
+
+/// `path` lies below `folder`, judged by the names alone.
+fn is_inside(path: &Path, folder: &Path) -> bool {
+    path.starts_with(folder)
+        && path != folder
+        && !path
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir))
+}
+
+/// The transfers recorded in a journal, oldest first, for a caller that wants to check them before an undo.
+pub fn journal_transfers(journal_path: &Path) -> io::Result<Vec<Transfer>> {
+    Ok(read_journal(journal_path)?
+        .into_iter()
+        .map(|line| Transfer {
+            source: line.source,
+            target: line.target,
+        })
+        .collect())
 }
 
 /// Newest journal in `output_folder` that was not undone yet.

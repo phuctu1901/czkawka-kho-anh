@@ -44,7 +44,7 @@ thiserror = "2.0"
 libc = "0.2"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSArray", "NSValue", "NSError", "NSDate", "NSObject", "NSProcessInfo"] }
-objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFBase", "CFString", "CFURL", "CFDictionary", "CFNumber", "CFData", "CFArray", "CFCGTypes", "CFUUID"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFBase", "CFString", "CFURL", "CFDictionary", "CFNumber", "CFData", "CFArray", "CFCGTypes", "CFUUID", "CFDate", "CFUserNotification"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGImage", "CGContext", "CGBitmapContext", "CGColorSpace", "CGGeometry"] }
 objc2-image-io = { version = "0.3", default-features = false, features = ["std", "CGImageSource", "CGImageProperties", "objc2-core-graphics"] }
 objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVAsset", "AVAssetImageGenerator", "AVAssetTrack", "AVMediaFormat", "AVMetadataItem", "AVMetadataFormat", "objc2-core-media", "objc2-core-graphics", "objc2-core-foundation"] }

@@ -246,6 +246,15 @@ pub fn undo_import(
     let files = imported_files(destination, import_id)?;
     let mut report = UndoReport::default();
     for file in files.iter().rev() {
+        // A journal is a plain file on the drive: an entry may only name a file below its own destination.
+        if !is_plain_relative(&file.path) {
+            let outside = PhoneError::Journal {
+                path: journal_path(destination, import_id),
+                message: format!("entry {:?} is not inside the import folder", file.path),
+            };
+            report.errors.push(Failure::new(Some(file.placed_name()), &outside));
+            continue;
+        }
         let path = file.absolute(destination);
         if path.symlink_metadata().is_err() {
             continue;
@@ -268,9 +277,19 @@ pub fn undo_import(
     }
     if report.errors.is_empty() {
         let journal = journal_path(destination, import_id);
-        fs::rename(&journal, undone_path(destination, import_id)).map_err(|e| PhoneError::io(&journal, e))?;
+        // Reported, not returned: the files already removed must still reach the caller, which drops them
+        // from its index. This is what happens when the drive is unplugged during the undo.
+        if let Err(e) = fs::rename(&journal, undone_path(destination, import_id)) {
+            report.errors.push(Failure::new(None, &PhoneError::io(&journal, e)));
+        }
     }
     Ok(report)
+}
+
+/// A relative path made of plain names only: no `..`, no root.
+fn is_plain_relative(path: &str) -> bool {
+    let mut parts = Path::new(path).components().peekable();
+    parts.peek().is_some() && parts.all(|part| matches!(part, std::path::Component::Normal(_)))
 }
 
 /// Device files earlier imports already placed, so an interrupted import resumes without downloading them again.
@@ -391,6 +410,49 @@ mod tests {
         assert!(a.absolute(root.path()).exists());
         assert!(!b.absolute(root.path()).exists());
         assert!(!list_imports(root.path()).unwrap()[0].undone);
+    }
+
+    /// An edited journal must not make undo remove files outside the import folder.
+    #[test]
+    fn undo_refuses_entries_outside_the_import_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let destination = root.path().join("library");
+        let outside = placed(root.path(), "tax.pdf", b"private");
+        let absolute = outside.absolute(root.path()).to_str().unwrap().to_string();
+        for path in ["../tax.pdf".to_string(), absolute, String::new()] {
+            let _ = fs::remove_dir_all(destination.join(WORK_FOLDER));
+            journal_with(
+                &destination,
+                10,
+                &[ImportedFile {
+                    path,
+                    ..outside.clone()
+                }],
+            );
+            let report = undo_import(&destination, 10, &mut |path| fs::remove_file(path)).unwrap();
+            assert_eq!((report.moved, report.errors.len()), (0, 1));
+            assert_eq!(report.errors[0].kind, crate::FailureKind::Journal);
+            assert!(outside.absolute(root.path()).exists());
+            assert!(!list_imports(&destination).unwrap()[0].undone);
+        }
+    }
+
+    /// The drive goes away during the undo: the caller still learns which files were removed, so its index
+    /// does not keep rows for them, and the failure is reported.
+    #[test]
+    fn undo_reports_removed_files_even_when_the_journal_cannot_be_closed() {
+        let root = tempfile::tempdir().unwrap();
+        let destination = root.path().join("library");
+        let a = placed(&destination, "2024/03/a.jpg", b"aaa");
+        journal_with(&destination, 10, std::slice::from_ref(&a));
+        let unplugged = root.path().join("unplugged");
+        let report = undo_import(&destination, 10, &mut |path| {
+            fs::remove_file(path)?;
+            fs::rename(&destination, &unplugged)
+        })
+        .unwrap();
+        assert_eq!((report.moved, report.errors.len()), (1, 1));
+        assert_eq!(report.removed, vec![a.absolute(&destination)]);
     }
 
     #[test]

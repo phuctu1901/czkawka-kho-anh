@@ -8,7 +8,7 @@
 mod job;
 mod messages;
 mod moves;
-mod paths;
+pub(crate) mod paths;
 mod restore;
 mod setup;
 #[cfg(test)]

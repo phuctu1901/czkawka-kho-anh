@@ -137,7 +137,7 @@ pub fn delete(db: &Db, ids: &[i64]) -> KhoResult<()> {
 }
 
 /// Inserts new files and refreshes changed ones in one transaction. A changed file keeps its id (favorites,
-/// albums), but loses its thumbnail state and AI results, which described the old content.
+/// albums), but loses its thumbnail state, AI results and cleanup findings, which described the old content.
 pub fn upsert(db: &Db, batch: &[(Found, FileMeta)], existing: &HashMap<String, Existing>) -> KhoResult<()> {
     db.with(|conn| {
         let tx = conn.transaction()?;
@@ -145,10 +145,16 @@ pub fn upsert(db: &Db, batch: &[(Found, FileMeta)], existing: &HashMap<String, E
             let mut upsert = tx.prepare_cached(UPSERT_SQL)?;
             let mut drop_faces = tx.prepare_cached("DELETE FROM faces WHERE asset_id = ?")?;
             let mut drop_clip = tx.prepare_cached("DELETE FROM clip_embeddings WHERE asset_id = ?")?;
+            // A file with new content is no longer the duplicate, look-alike or broken file the cleanup tools
+            // found; left in its group, it could be the "copy that stays" when the user deletes the others.
+            let mut drop_group = tx.prepare_cached("DELETE FROM cleanup_group_assets WHERE asset_id = ?")?;
+            let mut drop_broken = tx.prepare_cached("DELETE FROM cleanup_broken WHERE asset_id = ?")?;
             for (found, meta) in batch {
                 if let Some(old) = existing.get(&found.path) {
                     drop_faces.execute([old.id])?;
                     drop_clip.execute([old.id])?;
+                    drop_group.execute([old.id])?;
+                    drop_broken.execute([old.id])?;
                 }
                 let search_text = fold(&format!(
                     "{} {} {} {}",

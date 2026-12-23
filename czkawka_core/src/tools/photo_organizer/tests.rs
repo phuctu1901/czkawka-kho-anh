@@ -10,7 +10,10 @@ use crate::{
     common::{tool_data::CommonData, traits::Search},
     tools::photo_organizer::{
         FolderLayout, OrganizeEntry, PhotoOrganizer, PhotoOrganizerParameters, PlannedAction,
-        apply::{OrganizeReport, Transfer, TransferMode, latest_journal, organize_files, undo_journal},
+        apply::{
+            JOURNAL_FOLDER, OrganizeReport, Transfer, TransferMode, journal_transfers, latest_journal, organize_files,
+            organize_files_with, undo_journal,
+        },
         date::{DateSource, TakenDate, date_from_file_name, date_from_unix_seconds, parse_exif_date},
     },
 };
@@ -241,4 +244,103 @@ fn test_existing_target_is_never_overwritten() {
     assert_eq!(fs::read(dir.path().join("b.jpg")).unwrap(), b"someone else");
     assert_eq!(fs::read(dir.path().join("a.jpg")).unwrap(), b"source");
     assert!(report.journal.is_none());
+}
+
+fn moves(folder: &Path, names: &[&str]) -> Vec<Transfer> {
+    names
+        .iter()
+        .map(|name| {
+            write(&folder.join("in").join(name), name.as_bytes());
+            Transfer {
+                source: folder.join("in").join(name),
+                target: folder.join("2024").join(name),
+            }
+        })
+        .collect()
+}
+
+/// An undo that died half way (a crash, a pulled drive) left some files back in place. Undoing again finishes
+/// the rest and closes the journal instead of reporting the finished ones as errors forever.
+#[test]
+fn test_undo_goes_on_after_an_interrupted_undo() {
+    let dir = TempDir::new().unwrap();
+    let transfers = moves(dir.path(), &["a.jpg", "b.jpg", "c.jpg"]);
+    let report = organize_files(
+        &transfers,
+        TransferMode::Move,
+        dir.path(),
+        &Arc::new(AtomicBool::new(false)),
+    );
+    assert_eq!(report.done, 3);
+    let journal = report.journal.unwrap();
+    assert_eq!(journal_transfers(&journal).unwrap(), transfers);
+    fs::rename(&transfers[2].target, &transfers[2].source).unwrap();
+
+    let undo = undo_journal(&journal);
+    assert!(undo.errors.is_empty(), "{:?}", undo.errors);
+    assert_eq!(undo.done, 3);
+    for transfer in &transfers {
+        assert!(transfer.source.is_file() && !transfer.target.exists());
+    }
+    assert!(latest_journal(dir.path()).is_none());
+}
+
+/// A journal is a plain file on the drive. An entry that names a file outside the organized folder is refused,
+/// so an edited journal cannot make undo move unrelated files.
+#[test]
+fn test_undo_refuses_entries_outside_the_organized_folder() {
+    let dir = TempDir::new().unwrap();
+    let library = dir.path().join("library");
+    let outside = dir.path().join("documents/tax.pdf");
+    write(&outside, b"private");
+    let journal = library.join(JOURNAL_FOLDER).join("journal-0000000000001.jsonl");
+    for target in [outside.clone(), library.join("2024/../../documents/tax.pdf")] {
+        let line = serde_json::json!({ "mode": "Move", "source": library.join("stolen.pdf"), "target": target });
+        write(&journal, format!("{line}\n").as_bytes());
+        let undo = undo_journal(&journal);
+        assert_eq!((undo.done, undo.errors.len()), (0, 1), "{:?}", undo.errors);
+        assert_eq!(fs::read(&outside).unwrap(), b"private");
+        assert!(!library.join("stolen.pdf").exists());
+        assert!(journal.exists(), "the journal is not marked undone");
+    }
+}
+
+/// The drive is unplugged in the middle of a run: the run stops with one message instead of failing every
+/// remaining file, and never makes the folders again at the same path.
+#[test]
+fn test_run_stops_when_the_output_folder_disappears() {
+    let dir = TempDir::new().unwrap();
+    let inputs = dir.path().join("inputs");
+    let output = dir.path().join("drive");
+    let transfers: Vec<Transfer> = (0..5)
+        .map(|index| {
+            let source = inputs.join(format!("{index}.jpg"));
+            write(&source, b"photo");
+            Transfer {
+                source,
+                target: output.join(format!("2024/{index}.jpg")),
+            }
+        })
+        .collect();
+    let unplugged = dir.path().join("unplugged");
+    let report = organize_files_with(
+        &transfers,
+        TransferMode::Move,
+        &output,
+        &Arc::new(AtomicBool::new(false)),
+        &mut |_| {
+            if output.exists() {
+                fs::rename(&output, &unplugged).unwrap();
+            }
+        },
+    );
+    assert_eq!(
+        (report.done, report.errors.len(), report.stopped),
+        (1, 1, true),
+        "{:?}",
+        report.errors
+    );
+    assert!(!output.exists());
+    assert!(unplugged.join("2024/0.jpg").is_file());
+    assert!(inputs.join("1.jpg").is_file() && inputs.join("4.jpg").is_file());
 }

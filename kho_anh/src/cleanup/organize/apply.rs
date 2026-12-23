@@ -3,13 +3,13 @@
 use std::{
     collections::HashSet,
     fs,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     sync::{Arc, atomic::Ordering},
 };
 
 use czkawka_core::tools::photo_organizer::apply::{
-    JOURNAL_FOLDER, Transfer, TransferMode, files_have_same_content, journal_len, organize_files_with,
-    undo_journal_with,
+    JOURNAL_FOLDER, Transfer, TransferMode, files_have_same_content, journal_len, journal_transfers,
+    organize_files_with, undo_journal_with,
 };
 
 use super::plan::{Planned, plan};
@@ -76,6 +76,34 @@ fn check_undated_folder(name: &str) -> KhoResult<()> {
         Err(KhoError::Message(format!(
             "Tên thư mục cho ảnh không có ngày không hợp lệ: \"{name}\""
         )))
+    }
+}
+
+/// The app only ever journals moves inside one library root. A journal that names anything else was edited
+/// (it is a plain file on the drive) and is not carried out: undo would move files the app never touched.
+fn check_journal(journal: &Path, root: &str) -> KhoResult<()> {
+    let inside = |path: &Path| {
+        path.starts_with(root)
+            && path.components().all(|part| !matches!(part, Component::ParentDir))
+            && crate::scan::is_visible(Path::new(root), path)
+    };
+    let transfers = journal_transfers(journal).map_err(|e| KhoError::io(journal, e))?;
+    match transfers
+        .iter()
+        .find(|transfer| !inside(&transfer.source) || !inside(&transfer.target))
+    {
+        None => Ok(()),
+        Some(transfer) => {
+            log::error!(
+                "Organize journal {} names a file outside {root}: {:?} -> {:?}",
+                journal.display(),
+                transfer.source,
+                transfer.target
+            );
+            Err(message(
+                "Nhật ký của lần sắp xếp này đã bị sửa (có tệp nằm ngoài thư mục thư viện) nên không hoàn tác được.",
+            ))
+        }
     }
 }
 
@@ -299,6 +327,7 @@ impl Library {
                 "lần sắp xếp #{id} (ổ đĩa chưa được cắm, hoặc đã hoàn tác?)"
             )));
         };
+        check_journal(&journal.path, &root)?;
         self.begin_organize("undoing")?;
         let _activity = crate::activity::Activity::begin("Undoing a photo library reorganization");
         self.cleanup.stage("undoing", journal_len(&journal.path) as u64, 0);

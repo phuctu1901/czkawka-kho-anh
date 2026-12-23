@@ -6,7 +6,10 @@ pub mod backup;
 pub mod cleanup;
 mod commands;
 pub mod db;
+#[cfg(test)]
+mod destructive_tests;
 pub mod error;
+pub mod instance;
 pub mod library;
 pub mod media;
 pub mod ml;
@@ -106,6 +109,19 @@ pub fn run() {
     czkawka_core::common::logger::setup_logger(false, "kho_anh", log_filter);
     czkawka_core::common::config_cache_path::print_infos_and_warnings(config_cache.infos, config_cache.warnings);
     log::info!("Library database in {data_dir:?}, cache in {cache_dir:?}");
+    let _instance = match instance::InstanceLock::acquire(&data_dir) {
+        Ok(Some(lock)) => Some(lock),
+        Ok(None) => {
+            log::error!("Another Kho Anh is already using {data_dir:?}; this one closes");
+            instance::tell_already_running();
+            std::process::exit(0);
+        }
+        Err(e) => {
+            // A folder that cannot hold a lock file will fail more clearly when the database is opened.
+            log::warn!("Cannot take the instance lock in {data_dir:?}: {e}");
+            None
+        }
+    };
     let library = match Library::open(&data_dir, &cache_dir) {
         Ok(library) => Arc::new(library),
         Err(e) => {
