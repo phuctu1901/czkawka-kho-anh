@@ -646,9 +646,18 @@ export const vi = {
     skipGroupHint: 'Ẩn nhóm này, kể cả ở các lần quét sau',
     skipConfirmTitle: 'Bỏ qua nhóm này?',
     skipConfirmBody:
-      'Nhóm sẽ không hiện lại, kể cả khi quét lại, chừng nào nó vẫn gồm đúng những ảnh này. Không ảnh nào bị xoá.',
+      'Nhóm sẽ không hiện lại, kể cả khi quét lại, chừng nào nó vẫn gồm đúng những ảnh này. Không ảnh nào bị xoá. ' +
+      'Đổi ý thì mở "Nhóm đã bỏ qua" ở cuối trang để đưa nhóm trở lại.',
     skipConfirmButton: 'Bỏ qua',
     skippedToast: 'Đã bỏ qua nhóm',
+    ignored: {
+      title: 'Nhóm đã bỏ qua',
+      hint: 'Những nhóm bạn đã bấm "Bỏ qua nhóm". Chúng không hiện trong danh sách và không được tính vào kết quả. Không ảnh nào trong đó bị xoá.',
+      restore: 'Đưa trở lại danh sách',
+      restoreHint: 'Nhóm này hiện lại trong danh sách để bạn xem xét',
+      restored: 'Đã đưa nhóm trở lại danh sách',
+      loadError: 'Không đọc được các nhóm đã bỏ qua',
+    },
     selectExtras: 'Chọn tất cả bản thừa',
     clearSelection: 'Bỏ chọn tất cả',
     selectedCount: (n: number) => `Đã chọn ${n.toLocaleString('vi-VN')} mục`,

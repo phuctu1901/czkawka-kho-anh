@@ -17,6 +17,7 @@
   import { api, errorMessage } from '../../lib/api';
   import CompareView from '../../lib/cleanup/CompareView.svelte';
   import GroupAssetCell from '../../lib/cleanup/GroupAssetCell.svelte';
+  import IgnoredGroups from '../../lib/cleanup/IgnoredGroups.svelte';
   import Pager from '../../lib/cleanup/Pager.svelte';
   import ScanPanel from '../../lib/cleanup/ScanPanel.svelte';
   import Icon from '../../lib/components/Icon.svelte';
@@ -191,12 +192,21 @@
       for (const a of g.assets) ticked.delete(a.id);
       if (blockedId === g.id) blockedId = null;
       if (comparingId === g.id) comparingId = null;
-      toasts.show(t.cleanup.skippedToast);
+      toasts.withAction(t.cleanup.skippedToast, { label: t.common.undo, run: () => unskip(g.id) });
       reload++;
     } catch (e) {
       toasts.error(errorMessage(e));
     } finally {
       busy = false;
+    }
+  }
+
+  async function unskip(groupId: number) {
+    try {
+      await api.cleanupUnignoreGroup(tool, groupId);
+      reload++;
+    } catch (e) {
+      toasts.error(errorMessage(e));
     }
   }
 
@@ -379,6 +389,10 @@
     </div>
 
     <Pager {page} {total} pageSize={PAGE_SIZE} disabled={loading} onchange={setPage} />
+  {/if}
+
+  {#if !running && !loadError && groups !== null}
+    <IgnoredGroups {tool} revision={reload + cleanup.revision[tool]} onrestored={() => reload++} />
   {/if}
 </div>
 

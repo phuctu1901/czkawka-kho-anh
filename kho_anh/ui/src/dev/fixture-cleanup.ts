@@ -2,6 +2,7 @@
 //
 // Pick a starting state with `cleanup=` next to `?fixture`:
 //   results (default) | never | clean | scanning | organizing | offline | busy | error
+//   ignored   like results, with a few groups already dismissed ("Nhóm đã bỏ qua")
 // From any state the commands keep working, so every flow can be clicked through.
 import { emit } from '@tauri-apps/api/event';
 import type {
@@ -143,6 +144,14 @@ export function cleanupHandlers(lookup: Lookup): Record<string, (a: Args) => unk
   let duplicates = empty ? [] : full.duplicates;
   let similar = empty ? [] : full.similar;
   let broken = empty ? [] : full.broken;
+  /** Groups dismissed with "Bỏ qua nhóm"; they come back through `cleanup_unignore_group`. */
+  const ignored: Record<'duplicates' | 'similar', StoredGroup[]> = { duplicates: [], similar: [] };
+  if (scenario === 'ignored') {
+    ignored.duplicates = duplicates.slice(4, 7);
+    ignored.similar = similar.slice(2, 4);
+    duplicates = duplicates.filter((g) => !ignored.duplicates.includes(g));
+    similar = similar.filter((g) => !ignored.similar.includes(g));
+  }
 
   const scanned = scenario === 'never' ? null : '2026-12-17T21:40:00+07:00';
   let status: CleanupStatus = {
@@ -176,8 +185,8 @@ export function cleanupHandlers(lookup: Lookup): Record<string, (a: Args) => unk
       .filter((x) => x.assets.length >= 2);
   }
 
-  function duplicateGroups(): DuplicateGroup[] {
-    return liveGroups(duplicates)
+  function duplicateGroups(list = duplicates): DuplicateGroup[] {
+    return liveGroups(list)
       .map(({ g, assets }) => ({
         id: g.id,
         size: g.size,
@@ -196,8 +205,8 @@ export function cleanupHandlers(lookup: Lookup): Record<string, (a: Args) => unk
       .sort((a, b) => b.wastedBytes - a.wastedBytes);
   }
 
-  function similarGroups(): SimilarGroup[] {
-    return liveGroups(similar).map(({ g, assets }) => ({ id: g.id, assets, suggestedKeepId: assets[0].id }));
+  function similarGroups(list = similar): SimilarGroup[] {
+    return liveGroups(list).map(({ g, assets }) => ({ id: g.id, assets, suggestedKeepId: assets[0].id }));
   }
 
   function brokenItems(): BrokenItem[] {
@@ -380,8 +389,29 @@ export function cleanupHandlers(lookup: Lookup): Record<string, (a: Args) => unk
             g.assets.filter((x) => x.id !== g.suggestedKeepId).map((x) => x.id),
           ),
     cleanup_ignore_group: ({ tool, groupId }) => {
-      if (tool === 'duplicates') duplicates = duplicates.filter((g) => g.id !== groupId);
-      else similar = similar.filter((g) => g.id !== groupId);
+      const kind = tool === 'duplicates' ? 'duplicates' : 'similar';
+      const group = (kind === 'duplicates' ? duplicates : similar).find((g) => g.id === groupId);
+      if (!group) return;
+      ignored[kind].push(group);
+      if (kind === 'duplicates') duplicates = duplicates.filter((g) => g !== group);
+      else similar = similar.filter((g) => g !== group);
+    },
+    cleanup_unignore_group: ({ tool, groupId }) => {
+      const kind = tool === 'duplicates' ? 'duplicates' : 'similar';
+      const group = ignored[kind].find((g) => g.id === groupId);
+      if (!group) throw 'Không tìm thấy nhóm đã bỏ qua này';
+      ignored[kind] = ignored[kind].filter((g) => g !== group);
+      if (kind === 'duplicates') duplicates = [...duplicates, group].sort((a, b) => a.id - b.id);
+      else similar = [...similar, group].sort((a, b) => a.id - b.id);
+    },
+    cleanup_ignored_groups: ({ tool }) => {
+      if (scenario === 'error') throw 'Không mở được cơ sở dữ liệu của Kho Ảnh (tệp đang bị khoá).';
+      if (tool === 'duplicates') {
+        const groups = duplicateGroups(ignored.duplicates);
+        return { total: groups.length, wastedBytes: groups.reduce((s, g) => s + g.wastedBytes, 0), groups };
+      }
+      const groups = similarGroups(ignored.similar);
+      return { total: groups.length, groups };
     },
     organize_last_plan: () => (plan && planOptions ? { options: planOptions, plan } : null),
     organize_plan: async ({ options }) => {

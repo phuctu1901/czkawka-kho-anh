@@ -133,6 +133,12 @@ export const api = {
   /** Hides a group for good, also when a later scan finds the same photos together again. */
   cleanupIgnoreGroup: (tool: GroupTool, groupId: number) =>
     invoke<void>('cleanup_ignore_group', { tool, groupId }),
+  /** Every group the user dismissed, in the shape of that tool's list (not paged). */
+  cleanupIgnoredGroups: <T extends GroupTool>(tool: T) =>
+    invoke<T extends 'duplicates' ? DuplicateGroupsPage : SimilarGroupsPage>('cleanup_ignored_groups', { tool }),
+  /** The group shows up in the normal list again. */
+  cleanupUnignoreGroup: (tool: GroupTool, groupId: number) =>
+    invoke<void>('cleanup_unignore_group', { tool, groupId }),
   /** App trash, refused when a duplicate or similar group would lose all its photos. */
   cleanupTrash: (tool: ScanTool, ids: number[]) => invoke<void>('cleanup_trash', { tool, ids }),
   /** Computed from the index; touches no file. */
