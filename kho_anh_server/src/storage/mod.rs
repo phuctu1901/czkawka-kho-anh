@@ -95,6 +95,11 @@ pub trait UploadSink: Send + Sync + 'static {
         false
     }
 
+    /// [`UploadSink::has_content`] with the byte size of the upload; this is what the server asks.
+    fn has_file(&self, blake3_hex: &str, _size: u64) -> bool {
+        self.has_content(blake3_hex)
+    }
+
     /// Moves the staged file into place, never replacing anything. On error the staged file is left alone.
     fn place(&self, upload: &StagedUpload) -> Result<Placed, SinkError>;
 }

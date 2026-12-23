@@ -171,6 +171,16 @@ impl Store {
     }
 
     /// `(images, videos, bytes)` of everything stored.
+    /// Follows a file the app moved or renamed inside the library (paths relative to the root, `/`
+    /// separated), so it is neither forgotten nor uploaded again. Returns whether a row had `from`.
+    pub fn rename_path(&self, from: &str, to: &str) -> Result<bool, ServerError> {
+        let changed = self.lock().execute(
+            "UPDATE assets SET relative_path = ?2 WHERE relative_path = ?1",
+            params![from, to],
+        )?;
+        Ok(changed > 0)
+    }
+
     pub(crate) fn asset_totals(&self) -> Result<(u64, u64, u64), ServerError> {
         Ok(self.lock().query_row(
             "SELECT COALESCE(SUM(kind = 'IMAGE'), 0), COALESCE(SUM(kind = 'VIDEO'), 0), COALESCE(SUM(size), 0)
@@ -292,6 +302,10 @@ mod tests {
         store
             .forget_missing_files(&folder.path().join("unplugged"))
             .unwrap_err();
+        // A file the app moved keeps its row once the store is told where it went.
+        fs::rename(root.join("2024/03/kept.heic"), root.join("kept.heic")).unwrap();
+        assert!(store.rename_path("2024/03/kept.heic", "kept.heic").unwrap());
+        assert!(!store.rename_path("2024/03/unknown.heic", "x.heic").unwrap());
         assert_eq!(store.forget_missing_files(&root).unwrap(), vec!["2024/03/gone.heic"]);
         assert_eq!(store.asset_by_id(&gone.id).unwrap(), None);
         assert!(store.asset_by_id(&kept.id).unwrap().is_some());

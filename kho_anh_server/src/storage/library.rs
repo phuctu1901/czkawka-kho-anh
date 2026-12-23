@@ -31,6 +31,12 @@ const MAX_SUFFIX: u32 = 10_000;
 /// The app's "does the library already have this file" lookup, by BLAKE3 (what `kho_anh` indexes).
 pub trait KnownContent: Send + Sync {
     fn has_blake3(&self, blake3_hex: &str) -> bool;
+
+    /// Like [`KnownContent::has_blake3`] with the byte size, for an index that knows the hash of only some
+    /// files and can hash the few of that exact size on demand.
+    fn has_file(&self, blake3_hex: &str, _size: u64) -> bool {
+        self.has_blake3(blake3_hex)
+    }
 }
 
 pub struct LibrarySink {
@@ -114,6 +120,12 @@ impl LibrarySink {
     pub fn with_run_idle_gap(mut self, gap: Duration) -> Self {
         self.journal = Mutex::new(JournalWriter::new(self.root.clone(), gap));
         self
+    }
+
+    /// Ends the journal in use, so the next upload starts a new import. Call it after an import was undone:
+    /// the undone journal must not receive further lines.
+    pub fn close_journal(&self) {
+        self.journal.lock().unwrap_or_else(PoisonError::into_inner).close();
     }
 
     fn require_root(&self) -> io::Result<()> {
@@ -212,6 +224,12 @@ impl UploadSink for LibrarySink {
 
     fn has_content(&self, blake3_hex: &str) -> bool {
         self.known.as_ref().is_some_and(|known| known.has_blake3(blake3_hex))
+    }
+
+    fn has_file(&self, blake3_hex: &str, size: u64) -> bool {
+        self.known
+            .as_ref()
+            .is_some_and(|known| known.has_file(blake3_hex, size))
     }
 
     fn place(&self, upload: &StagedUpload) -> Result<Placed, SinkError> {
@@ -378,6 +396,7 @@ mod tests {
         }
         let sink = LibrarySink::new("/nowhere").with_known_content(Arc::new(Known));
         assert!(sink.has_content("abc") && !sink.has_content("def"));
+        assert!(sink.has_file("abc", 3) && !sink.has_file("def", 3));
         assert!(!LibrarySink::new("/nowhere").has_content("abc"));
     }
 }

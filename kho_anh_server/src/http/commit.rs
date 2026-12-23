@@ -138,19 +138,23 @@ fn sink_failed(error: &crate::SinkError) -> ApiError {
     ApiError::internal()
 }
 
-fn stored_file(state: &AppState, flight: &Flight, row: &AssetRow) -> StoredFile {
+fn stored_file(
+    state: &AppState,
+    flight: &Flight,
+    row: &AssetRow,
+    companion_moved: Option<(String, String)>,
+) -> StoredFile {
+    let root = state.sink.root();
     StoredFile {
         asset_id: row.id.clone(),
-        path: row
-            .relative_path
-            .as_ref()
-            .map(|relative| state.sink.root().join(relative)),
+        path: row.relative_path.as_ref().map(|relative| root.join(relative)),
         original_file_name: row.original_file_name.clone(),
         size: row.size,
         sha1: hex::encode(&row.sha1),
         blake3: row.blake3.clone(),
         file_created_at: row.file_created_at.clone(),
         live_photo_video_id: row.live_photo_video_id.clone(),
+        companion_moved: companion_moved.map(|(from, to)| (root.join(from), root.join(to))),
         device: flight.device.clone(),
     }
 }
@@ -208,7 +212,8 @@ pub(crate) fn commit(
         });
     }
     let video = companion_of(state, fields)?;
-    let relative_path = if state.sink.has_content(&received.blake3) {
+    let mut companion_moved = None;
+    let relative_path = if state.sink.has_file(&received.blake3, received.size) {
         info!(
             "Upload {:?} is already in the library; recording it only",
             fields.file_name
@@ -227,8 +232,11 @@ pub(crate) fn commit(
             companion: video.as_ref().and_then(|(_, companion)| companion.clone()),
         };
         let placed = state.sink.place(&staged).map_err(|e| sink_failed(&e))?;
-        if let (Some((video, _)), Some(moved)) = (&video, &placed.companion_moved_to) {
+        if let (Some((video, companion)), Some(moved)) = (&video, &placed.companion_moved_to) {
             state.store.set_asset_path(&video.id, moved)?;
+            companion_moved = companion
+                .as_ref()
+                .map(|companion| (companion.relative_path.clone(), moved.clone()));
         }
         Some(placed.relative_path)
     };
@@ -255,7 +263,12 @@ pub(crate) fn commit(
         row.original_file_name, row.size, row.relative_path
     );
     announce(state, &row, &state.store.owner()?.map_or_default(|owner| owner.id));
-    flight.finish(UploadOutcome::Stored(Box::new(stored_file(state, flight, &row))));
+    flight.finish(UploadOutcome::Stored(Box::new(stored_file(
+        state,
+        flight,
+        &row,
+        companion_moved,
+    ))));
     Ok(Committed {
         asset_id: row.id,
         created: true,

@@ -89,6 +89,10 @@ impl JournalWriter {
         }
     }
 
+    pub(crate) fn close(&mut self) {
+        self.open = None;
+    }
+
     /// Appends and flushes one file line, starting a new journal for a new device or after a pause.
     pub(crate) fn append(&mut self, device: &DeviceInfo, line: &FileLine) -> Result<(), SinkError> {
         let reusable = self

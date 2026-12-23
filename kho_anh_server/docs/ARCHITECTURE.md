@@ -38,8 +38,15 @@ handle.stop();         // graceful, blocks at most shutdown_grace + 2 s; also ru
 - After the user undoes an import or deletes files, call `store.forget_missing_files(&library_root)`: rows whose
   file is gone are dropped and reported to the phone as deleted, so it backs those items up again. It refuses to
   run when the root is missing (unplugged drive). Rows recorded through `has_content` have no path and are kept.
-  Files the app moved or renamed inside the library also count as gone, so wire `with_known_content` (then a
-  re-upload of moved content is recorded without a second copy) or call this only after deletions.
+  Files the app moved or renamed inside the library also count as gone, so tell the store about them first with
+  `store.rename_path(from, to)` (root-relative); `with_known_content` is the net below that (a re-upload of
+  moved content is recorded without a second copy).
+- `KnownContent::has_file(blake3, size)` is what the server asks; the default forwards to `has_blake3`. An index
+  that knows hashes for only some files overrides it and hashes its files of that exact size on demand.
+- `StoredFile.companion_moved` carries the absolute `(from, to)` of a Live Photo video that was renamed while its
+  photo was placed, so the app can follow the move in its own index.
+- After an import journal was undone call `LibrarySink::close_journal()`, otherwise uploads of the same run keep
+  appending to the undone journal and are missing from the import list.
 - `examples/serve.rs` runs all of this from a terminal for trying a phone before the app is wired.
 
 ## Modules

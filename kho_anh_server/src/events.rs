@@ -44,6 +44,8 @@ pub struct StoredFile {
     pub file_created_at: Option<String>,
     /// Asset id of the video half when this is the photo of a Live Photo.
     pub live_photo_video_id: Option<String>,
+    /// The video half of this Live Photo when placing the photo renamed it: absolute `(from, to)`.
+    pub companion_moved: Option<(PathBuf, PathBuf)>,
     pub device: DeviceInfo,
 }
 
