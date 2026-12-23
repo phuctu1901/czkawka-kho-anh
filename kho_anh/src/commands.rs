@@ -13,6 +13,7 @@ use crate::{
         OrganizeItem, OrganizeLastPlan, OrganizeOptions, OrganizePlan, OrganizeRecord, OrganizeUndoResult,
         SimilarGroupsPage,
     },
+    db::WifiSettings,
     error::KhoResult,
     library::Library,
     model::{
@@ -20,6 +21,7 @@ use crate::{
         Person, ScanSettings, TimelineBucket,
     },
     phone::{ImportStatus, UndoResult},
+    phone_wifi::WifiStatus,
 };
 
 type Lib<'a> = State<'a, Arc<Library>>;
@@ -46,6 +48,14 @@ pub async fn set_roots(library: Lib<'_>, roots: Vec<String>) -> CommandResult<()
     blocking(&library, move |l| {
         l.set_roots(&roots)?;
         l.watch.wake();
+        Ok(())
+    })
+    .await?;
+    // Uploads from the phone follow the library folders.
+    blocking_shared(&library, |l| {
+        if l.wifi.is_running() {
+            l.wifi_apply()?;
+        }
         Ok(())
     })
     .await
@@ -432,4 +442,30 @@ pub async fn organize_history(library: Lib<'_>) -> CommandResult<Vec<OrganizeRec
 #[tauri::command(rename_all = "camelCase")]
 pub async fn organize_undo(library: Lib<'_>, id: i64) -> CommandResult<OrganizeUndoResult> {
     blocking(&library, move |l| l.organize_undo(id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn wifi_status(library: Lib<'_>) -> CommandResult<WifiStatus> {
+    blocking(&library, Library::wifi_status).await
+}
+
+/// Restarts the server with the new settings; a port that cannot be opened is reported in the status.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn wifi_set_settings(library: Lib<'_>, settings: WifiSettings) -> CommandResult<WifiStatus> {
+    blocking_shared(&library, move |l| l.wifi_set_settings(&settings)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn wifi_set_owner(library: Lib<'_>, email: String, password: String) -> CommandResult<WifiStatus> {
+    blocking_shared(&library, move |l| l.wifi_set_owner(&email, &password)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn wifi_revoke_device(library: Lib<'_>, id: String) -> CommandResult<WifiStatus> {
+    blocking(&library, move |l| l.wifi_revoke_device(&id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn wifi_revoke_all(library: Lib<'_>) -> CommandResult<WifiStatus> {
+    blocking(&library, Library::wifi_revoke_all).await
 }

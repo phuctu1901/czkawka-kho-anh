@@ -202,7 +202,8 @@ impl Library {
     /// Lets pictures the user is waiting for go first: holds a backup worker back from the library drive
     /// while interactive work is busy, until the run is stopped.
     fn backup_wait_for_quiet(&self) {
-        while self.priority.busy() && !self.backup.stop.load(Ordering::Relaxed) {
+        // Uploads from the phone write to the library drive; they go first as well.
+        while (self.priority.busy() || self.wifi.uploading()) && !self.backup.stop.load(Ordering::Relaxed) {
             thread::sleep(QUIET_STEP);
         }
     }

@@ -74,6 +74,11 @@ impl Cleanup {
         self.organizing.load(Ordering::Acquire)
     }
 
+    #[cfg(test)]
+    pub(crate) fn set_organizing(&self, organizing: bool) {
+        self.organizing.store(organizing, Ordering::Release);
+    }
+
     /// Asks the running job to stop at its next file.
     pub fn request_stop(&self) {
         if self.running.load(Ordering::Acquire) {

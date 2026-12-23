@@ -28,7 +28,7 @@ pub use cleanup::{BrokenRecord, HashCandidate, ImageRow, Member, NewGroup, Store
 pub use ml::{FaceRecord, MlJob, MlResult};
 pub use organize::OrganizeRow;
 use rusqlite::{Connection, OpenFlags};
-pub use settings::BackupSettings;
+pub use settings::{BackupSettings, WifiSettings};
 pub use watch::{DEFAULT_FULL_SCAN_DAYS, WatchRoot};
 
 use crate::{

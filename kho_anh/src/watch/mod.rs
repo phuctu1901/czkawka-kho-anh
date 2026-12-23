@@ -111,6 +111,13 @@ impl Watch {
         *lock(&self.listener) = Some(listener);
     }
 
+    /// Tells the UI about index changes made outside the watcher (uploads from the phone).
+    pub(crate) fn announce(&self, changed: &LibraryChanged) {
+        if let Some(listener) = lock(&self.listener).as_ref() {
+            listener(changed);
+        }
+    }
+
     /// For tests: a shorter settle time, and whether changes made by this process are reported.
     pub fn configure(&self, settle: Duration, ignore_self: bool) {
         self.settle_ms.store(settle.as_millis() as u64, Ordering::Release);
@@ -181,10 +188,11 @@ impl Library {
         if !changes.moves.is_empty() {
             // A file that only moved is not uploaded again: its backup record follows it.
             let mut backup = self.backup_moves();
-            if let Some(backup) = backup.as_mut() {
-                for (from, to) in &changes.moves {
+            for (from, to) in &changes.moves {
+                if let Some(backup) = backup.as_mut() {
                     backup.note(from, to);
                 }
+                self.wifi_note_move(Path::new(from), Path::new(to));
             }
             self.backup_moves_done(backup);
         }

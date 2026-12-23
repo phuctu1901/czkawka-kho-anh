@@ -53,6 +53,11 @@ impl Library {
                 "Đang nhập ảnh, hãy đợi xong rồi mới hoàn tác".to_string(),
             ));
         }
+        if self.wifi.receiving() {
+            return Err(KhoError::Message(
+                "Điện thoại đang gửi ảnh qua Wi-Fi, hãy đợi xong rồi mới hoàn tác".to_string(),
+            ));
+        }
         let destination = self
             .import_destinations()?
             .into_iter()
@@ -71,6 +76,7 @@ impl Library {
             self.db.delete_assets(chunk)?;
         }
         self.ml.forget_embeddings();
+        self.wifi_import_undone();
         log::info!(
             "Import {id} undone: {} files moved to the Trash, {} errors",
             report.moved,

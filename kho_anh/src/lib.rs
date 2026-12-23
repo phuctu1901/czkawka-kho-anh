@@ -16,6 +16,7 @@ pub mod ml;
 pub mod model;
 pub mod paths;
 pub mod phone;
+pub mod phone_wifi;
 pub mod priority;
 pub mod protocol;
 pub mod scan;
@@ -99,6 +100,18 @@ fn start_backup_service(app: &tauri::AppHandle, library: &Arc<Library>) {
     }
 }
 
+/// Starts the Wi-Fi backup server off the main thread: opening its database and the port must not delay
+/// the window.
+fn start_wifi(library: &Arc<Library>) {
+    let starting = Arc::clone(library);
+    let spawned = std::thread::Builder::new()
+        .name("kho-wifi-init".to_string())
+        .spawn(move || starting.start_wifi());
+    if let Err(e) = spawned {
+        log::error!("Cannot start the Wi-Fi backup set-up thread: {e}");
+    }
+}
+
 pub fn run() {
     let data_dir = paths::data_dir();
     let cache_dir = paths::cache_dir();
@@ -168,6 +181,13 @@ pub fn run() {
                     log::warn!("Cannot send library changes: {e}");
                 }
             }));
+            let wifi_handle = app.handle().clone();
+            library.wifi.set_listener(Box::new(move |status| {
+                if let Err(e) = wifi_handle.emit("wifi-status", status) {
+                    log::warn!("Cannot send the Wi-Fi backup status: {e}");
+                }
+            }));
+            start_wifi(&library);
             // The watcher scans a root only when it cannot learn otherwise what changed since the last run.
             library.start_watching();
             Ok(())
@@ -241,6 +261,11 @@ pub fn run() {
             commands::organize_apply,
             commands::organize_history,
             commands::organize_undo,
+            commands::wifi_status,
+            commands::wifi_set_settings,
+            commands::wifi_set_owner,
+            commands::wifi_revoke_device,
+            commands::wifi_revoke_all,
         ])
         .build(tauri::generate_context!());
     match result {
@@ -249,6 +274,7 @@ pub fn run() {
                 exit_library.ml.request_stop();
                 exit_library.backup.request_stop();
                 exit_library.cleanup.request_stop();
+                exit_library.wifi.shut_down();
                 exit_library.stop_watching();
             }
         }),

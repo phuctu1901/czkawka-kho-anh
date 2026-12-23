@@ -127,6 +127,19 @@ impl Library {
     /// Resolves the folder an import goes to: the first library root, or `requested` when it is a root or
     /// inside one. Anything else is refused, because files outside the roots would never show in the library.
     pub fn import_target(&self, requested: Option<&str>) -> KhoResult<ImportTarget> {
+        let target = self.import_target_unchecked(requested)?;
+        // Creating the folders of an unplugged drive would put the photos on the startup disk.
+        if !target.root.is_dir() {
+            return Err(KhoError::Message(format!(
+                "Không truy cập được thư mục thư viện {} (ổ đĩa chưa được cắm?)",
+                target.root.display()
+            )));
+        }
+        Ok(target)
+    }
+
+    /// [`Library::import_target`] without asking whether the library root can be reached now.
+    pub(crate) fn import_target_unchecked(&self, requested: Option<&str>) -> KhoResult<ImportTarget> {
         let roots = self.db.roots()?;
         let target = match requested.map(|path| path.trim().trim_end_matches('/')) {
             None => roots.first().map(|root| ImportTarget {
@@ -145,22 +158,14 @@ impl Library {
                 })
             }),
         };
-        let Some(target) = target else {
-            return Err(KhoError::Message(match requested {
+        target.ok_or_else(|| {
+            KhoError::Message(match requested {
                 None => "Chưa có thư mục thư viện nào. Hãy thêm thư mục thư viện trong Cài đặt trước.".to_string(),
                 Some(requested) => format!(
                     "Thư mục đích phải nằm trong một thư mục thư viện (và không nằm trong thư mục ẩn): {requested}"
                 ),
-            }));
-        };
-        // Creating the folders of an unplugged drive would put the photos on the startup disk.
-        if !target.root.is_dir() {
-            return Err(KhoError::Message(format!(
-                "Không truy cập được thư mục thư viện {} (ổ đĩa chưa được cắm?)",
-                target.root.display()
-            )));
-        }
-        Ok(target)
+            })
+        })
     }
 
     /// Lists the device and counts what is new. Waits for the device; must not run on the main thread.

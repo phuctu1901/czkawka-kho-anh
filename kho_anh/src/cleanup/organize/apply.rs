@@ -189,6 +189,8 @@ impl Library {
             Some("Đang quét thư viện, hãy đợi quét xong rồi sắp xếp")
         } else if self.phone.is_running() {
             Some("Đang nhập ảnh từ iPhone, hãy đợi nhập xong rồi sắp xếp")
+        } else if self.wifi.receiving() {
+            Some("Điện thoại đang gửi ảnh qua Wi-Fi, hãy đợi xong rồi sắp xếp")
         } else if self.backup.is_running() {
             Some("Đang sao lưu lên Google Drive, hãy đợi xong hoặc dừng sao lưu rồi sắp xếp")
         } else if self.ml.is_running() {
@@ -283,6 +285,7 @@ impl Library {
         if let Some(backup) = backup {
             backup.note(from, to);
         }
+        self.wifi_note_move(Path::new(from), Path::new(to));
         match self.db.move_asset(from, to, root) {
             Ok(Some(_)) => true,
             Ok(None) => {

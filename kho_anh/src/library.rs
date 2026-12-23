@@ -21,6 +21,7 @@ use crate::{
     ml::MlEngine,
     model::{AssetKind, EmptyTrashResult, IndexStage, IndexStatus},
     phone::PhoneImport,
+    phone_wifi::PhoneWifi,
     priority::Priority,
     scan,
     tiles::TileProxy,
@@ -49,6 +50,7 @@ pub struct Library {
     pub backup: BackupService,
     pub cleanup: Cleanup,
     pub watch: Watch,
+    pub wifi: PhoneWifi,
     pub(crate) running: AtomicBool,
     progress: Mutex<Progress>,
     listener: Mutex<Option<StatusListener>>,
@@ -119,6 +121,7 @@ impl Library {
             backup,
             cleanup: Cleanup::default(),
             watch: Watch::default(),
+            wifi: PhoneWifi::new(data_dir),
             running: AtomicBool::new(false),
             progress: Mutex::new(Progress::default()),
             listener: Mutex::new(None),
@@ -442,6 +445,9 @@ impl Library {
         }
         for chunk in moved_ids.chunks(500) {
             self.db.delete_assets(chunk)?;
+        }
+        if result.moved > 0 {
+            self.wifi_forget_missing();
         }
         Ok(result)
     }

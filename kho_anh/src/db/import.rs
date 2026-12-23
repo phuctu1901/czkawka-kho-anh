@@ -43,6 +43,17 @@ impl Db {
         })
     }
 
+    /// Paths of reachable files of this byte size whose content hash is not known yet.
+    pub fn unhashed_paths_of_size(&self, size: u64, limit: usize) -> KhoResult<Vec<String>> {
+        self.with(|conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT path FROM assets WHERE size = ?1 AND blake3 IS NULL AND offline = 0 LIMIT ?2",
+            )?;
+            let rows = stmt.query_map(params![size as i64, limit as i64], |row| row.get(0))?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
+    }
+
     /// Stores the content hash of `(path, lowercase hex BLAKE3)` pairs.
     pub fn set_blake3(&self, hashes: &[(String, String)]) -> KhoResult<()> {
         self.with(|conn| {

@@ -8,6 +8,32 @@ const ROOTS_KEY: &str = "roots";
 const LAST_INDEXED_KEY: &str = "last_indexed_at";
 const IMPORT_DESTINATIONS_KEY: &str = "import_destinations";
 const BACKUP_KEY: &str = "backup";
+const WIFI_KEY: &str = "phone_wifi";
+const WIFI_LAST_UPLOAD_KEY: &str = "phone_wifi_last_upload";
+
+/// Settings of the Wi-Fi backup server for the Immich phone app. The account lives in the server's own
+/// database, never here.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WifiSettings {
+    pub enabled: bool,
+    pub port: u16,
+    /// Folder the uploads go to; `None` = where the iPhone import goes (the first library root).
+    pub destination: Option<String>,
+    /// Listen on every interface (home network, Tailscale) instead of this Mac only.
+    pub all_interfaces: bool,
+}
+
+impl Default for WifiSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            port: kho_anh_server::DEFAULT_PORT,
+            destination: None,
+            all_interfaces: true,
+        }
+    }
+}
 
 /// What the app remembers about the Google Drive backup. Secrets (client secret, refresh token, encryption key)
 /// are not here; they live in the Keychain.
@@ -97,5 +123,27 @@ impl Db {
     pub fn set_backup_settings(&self, settings: &BackupSettings) -> KhoResult<()> {
         let json = serde_json::to_string(settings).map_err(|e| KhoError::Message(e.to_string()))?;
         self.set_setting(BACKUP_KEY, &json)
+    }
+
+    pub fn wifi_settings(&self) -> KhoResult<WifiSettings> {
+        match self.setting(WIFI_KEY)? {
+            Some(json) => serde_json::from_str(&json)
+                .map_err(|e| KhoError::Message(format!("Cài đặt sao lưu qua Wi-Fi hỏng: {e}"))),
+            None => Ok(WifiSettings::default()),
+        }
+    }
+
+    pub fn set_wifi_settings(&self, settings: &WifiSettings) -> KhoResult<()> {
+        let json = serde_json::to_string(settings).map_err(|e| KhoError::Message(e.to_string()))?;
+        self.set_setting(WIFI_KEY, &json)
+    }
+
+    /// JSON of the last file a phone uploaded, kept so the page can show it after a restart.
+    pub fn wifi_last_upload(&self) -> KhoResult<Option<String>> {
+        self.setting(WIFI_LAST_UPLOAD_KEY)
+    }
+
+    pub fn set_wifi_last_upload(&self, json: &str) -> KhoResult<()> {
+        self.set_setting(WIFI_LAST_UPLOAD_KEY, json)
     }
 }
