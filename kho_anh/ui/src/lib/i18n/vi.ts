@@ -553,6 +553,46 @@ export const vi = {
     restoreDone: 'Khôi phục xong',
     restoreStopped: 'Khôi phục đã dừng giữa chừng',
     restoreErrors: (n: number) => `${n.toLocaleString('vi-VN')} tệp bị lỗi`,
+
+    remote: {
+      title: 'Trên Google Drive hiện có',
+      refresh: 'Kiểm tra lại',
+      checking: 'Đang kiểm tra…',
+      asking: 'Đang hỏi Google Drive…',
+      none: 'Chưa có bản sao lưu nào trên Drive.',
+      files: (n: number, size: string) => `${n.toLocaleString('vi-VN')} tệp · ${size}`,
+      snapshot: (d: string) => `Kèm bản chụp cơ sở dữ liệu (album, người, yêu thích) lúc ${d}.`,
+      noSnapshot: 'Chưa kèm bản chụp cơ sở dữ liệu. Bản chụp được tải lên khi một lần sao lưu chạy xong.',
+      error: 'Không đọc được nội dung trên Drive',
+    },
+    snapshot: {
+      title: 'Khôi phục cơ sở dữ liệu (album, người, yêu thích)',
+      body:
+        'Mỗi lần sao lưu xong, Kho Ảnh gửi kèm một bản chụp cơ sở dữ liệu của nó: album, người, ảnh yêu thích, thùng rác. ' +
+        'Nút dưới đây tải bản chụp đó về thành một tệp trong thư mục bạn chọn. ' +
+        'Thư viện đang dùng trên máy này không bị thay đổi.',
+      age: (d: string) => `Bản chụp trên Drive được tạo lúc ${d}. Thay đổi sau thời điểm đó không có trong bản chụp.`,
+      none: 'Trên Drive chưa có bản chụp cơ sở dữ liệu. Hãy chạy sao lưu một lần cho tới khi xong.',
+      target: 'Lưu tệp vào',
+      dialog: 'Chọn thư mục để lưu bản chụp cơ sở dữ liệu',
+      needTarget: 'Chọn một thư mục ngoài thư viện ảnh, ví dụ Tài liệu.',
+      download: 'Tải bản chụp về thư mục này',
+      working: 'Đang tải và giải mã…',
+      done: 'Đã lưu bản chụp thành tệp:',
+      untouched: 'Tệp này chưa được dùng. Kho Ảnh vẫn chạy với cơ sở dữ liệu hiện tại.',
+      error: 'Chưa tải được bản chụp',
+      howTitle: 'Cách dùng tệp này trên máy Mac mới',
+      howSteps: [
+        'Trên máy mới: cài Kho Ảnh, nhập lại OAuth client, đăng nhập Google và nhập mã khôi phục. Khôi phục ảnh vào một thư mục, rồi tải bản chụp này vào một thư mục khác.',
+        'Thoát hẳn Kho Ảnh (Cmd+Q).',
+        'Mở thư mục ~/Library/Application Support/vn.khoanh.app/. Chuyển các tệp library.db, library.db-wal và library.db-shm sang chỗ khác để dự phòng.',
+        'Chép tệp bản chụp vào thư mục đó và đổi tên thành library.db. Không chép kèm tệp -wal hay -shm. Giữ nguyên backup-state.db.',
+        'Đặt ảnh đã khôi phục vào đúng đường dẫn như trên máy cũ (ví dụ ổ ngoài cùng tên, cùng thư mục). Đừng đổi thư mục thư viện trong Cài đặt để "chữa": ảnh sẽ bị coi là ảnh mới và mất album.',
+        'Mở Kho Ảnh và bấm "Quét thư viện". Ảnh thu nhỏ được tạo lại; album, yêu thích, người và kết quả AI được giữ.',
+      ],
+      howNote:
+        'Không dùng bản chụp được tạo bởi bản Kho Ảnh mới hơn bản đang cài: hãy cập nhật ứng dụng trước.',
+    },
   },
 
   cleanup: {

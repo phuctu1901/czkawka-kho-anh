@@ -32,6 +32,7 @@ import type {
   OrganizeUndoResult,
   Person,
   PhoneDevice,
+  RemoteSummary,
   RestoreStatus,
   ScanSettings,
   ScanTool,
@@ -113,6 +114,10 @@ export const api = {
   restoreStart: (target: string, ids: number[] | null) => invoke<void>('restore_start', { target, ids }),
   restoreStatus: () => invoke<RestoreStatus>('restore_status'),
   restoreStop: () => invoke<void>('restore_stop'),
+  /** Asks Google what the backup holds; can take a few seconds. */
+  backupRemoteSummary: () => invoke<RemoteSummary>('backup_remote_summary'),
+  /** Writes the backed-up database as a new file into the folder `target`; resolves with the file's path. */
+  restoreLibrarySnapshot: (target: string) => invoke<string>('restore_library_snapshot', { target }),
 
   /** Scans the index; progress arrives as `cleanup-status`. `similarity` only applies to `similar`. */
   cleanupStart: (tool: ScanTool, options?: { similarity?: Similarity }) =>

@@ -15,7 +15,10 @@
     mdiRefresh,
     mdiStop,
   } from '@mdi/js';
+  import { untrack } from 'svelte';
   import { api, errorMessage } from '../lib/api';
+  import RemoteSummaryBlock from '../lib/backup/RemoteSummary.svelte';
+  import SnapshotRestoreCard from '../lib/backup/SnapshotRestoreCard.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import Progress from '../lib/components/Progress.svelte';
   import Modal from '../lib/components/Modal.svelte';
@@ -25,7 +28,7 @@
   import { confirmDialog } from '../lib/stores/dialogs.svelte';
   import { formatEta, jobs } from '../lib/stores/jobs.svelte';
   import { toasts } from '../lib/stores/toasts.svelte';
-  import type { BackupConfig, BackupOptions } from '../lib/types';
+  import type { BackupConfig, BackupOptions, RemoteSummary } from '../lib/types';
   import { formatShortDateTime } from '../lib/utils/date';
   import { formatBytes } from '../lib/utils/format';
 
@@ -61,8 +64,35 @@
   // Restore
   let restoreTarget = $state<string | null>(null);
 
+  // What is on Drive (asks Google, a few seconds)
+  let remote = $state<RemoteSummary | null>(null);
+  let remoteLoading = $state(false);
+  let remoteError = $state<string | null>(null);
+
   $effect(() => {
     if (config?.bandwidthLimitKbps != null) limitDraft = config.bandwidthLimitKbps;
+  });
+
+  async function loadRemote() {
+    if (remoteLoading) return;
+    remoteLoading = true;
+    try {
+      remote = await api.backupRemoteSummary();
+      remoteError = null;
+    } catch (e) {
+      remoteError = errorMessage(e);
+    } finally {
+      remoteLoading = false;
+    }
+  }
+
+  // Asked once the backup is fully set up and the page is open, and again after each backup run.
+  let remoteSeenRunning = false;
+  $effect(() => {
+    if (step !== 4) return;
+    const fresh = remoteSeenRunning && !running;
+    remoteSeenRunning = running;
+    if (fresh || untrack(() => !remote && !remoteError)) untrack(() => void loadRemote());
   });
 
   const uploadFraction = $derived.by(() => {
@@ -515,6 +545,7 @@
         <section class="card">
           <h2 class="card-title"><Icon path={mdiBackupRestore} size={20} />{t.backup.restore}</h2>
           <p class="muted">{t.backup.restoreBody}</p>
+          <RemoteSummaryBlock summary={remote} loading={remoteLoading} error={remoteError} onrefresh={loadRemote} />
 
           {#if restoring && restore}
             <div class="line">
@@ -585,7 +616,9 @@
             </div>
           {/if}
         </section>
-      
+
+        <SnapshotRestoreCard summary={remote} />
+
         <details class="setup">
           <summary>{t.backup.setupDone}</summary>
           <div class="card-stack">{@render setupSteps(config)}</div>

@@ -3,6 +3,7 @@
 // Pick a starting state with query parameters next to `?fixture`:
 //   phone=none | locked | notready | ready (default) | tight | full | nonew | planerror | running | done | two
 //   backup=client (default) | signin | key | dash | running | error | quota | restoring | restored
+//          | remoteempty (nothing on Drive yet) | nosnapshot | remoteerror | snapshoterror
 // From any state the commands keep working, so the whole flow can be clicked through.
 import { emit } from '@tauri-apps/api/event';
 import type {
@@ -300,6 +301,24 @@ export const phoneBackupHandlers: Record<string, (a: Args) => unknown> = {
   backup_status: () => backupStatus,
   restore_start: () => runRestore(),
   restore_status: () => restoreStatus,
+  backup_remote_summary: async () => {
+    await wait(900);
+    if (backupScenario === 'remoteerror') throw 'Không kết nối được Google Drive. Hãy kiểm tra mạng rồi thử lại.';
+    if (backupScenario === 'remoteempty') return { files: 0, bytes: 0, manifestGeneration: 0, snapshotAt: null };
+    return {
+      files: backupStatus.uploaded,
+      bytes: backupStatus.uploadedBytes,
+      manifestGeneration: 42,
+      snapshotAt: backupScenario === 'nosnapshot' ? null : '2026-12-17T03:12:00',
+    };
+  },
+  restore_library_snapshot: async ({ target }) => {
+    await wait(1500);
+    if (backupScenario === 'snapshoterror') {
+      throw `Không khôi phục bản chụp vào thư mục thư viện, hãy chọn thư mục khác: ${target as string}`;
+    }
+    return `${target as string}/library-restored-20261217-031200.db`;
+  },
   restore_stop: () => {
     clearInterval(restoreTimer);
     restoreStatus = { ...restoreStatus, running: false };

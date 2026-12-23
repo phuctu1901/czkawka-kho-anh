@@ -238,6 +238,17 @@ export interface RestoreStatus {
   errors: string[];
 }
 
+/** What the remote index says is on Drive; all zeros and `null` when the account holds no backup. */
+export interface RemoteSummary {
+  /** Library files a full restore would write. */
+  files: number;
+  /** Their size before encryption. */
+  bytes: number;
+  manifestGeneration: number;
+  /** When the stored database snapshot was taken, local `YYYY-MM-DDTHH:MM:SS`. */
+  snapshotAt: string | null;
+}
+
 // ---- Cleanup tools ----
 
 export type CleanupTool = 'duplicates' | 'similar' | 'broken' | 'organize';
